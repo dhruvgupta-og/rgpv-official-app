@@ -219,6 +219,10 @@ function configureExpoAndLanding(app: express.Application) {
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
 
+  if (!hasWebBuild()) {
+    log(`No website build at ${webBuildDir}; "/" shows the Expo Go landing page. Run "npm run web:build".`);
+  }
+
   if (hasWebBuild()) {
     log(`Serving website from ${webBuildDir}`);
     app.use(express.static(webBuildDir, { index: "index.html" }));

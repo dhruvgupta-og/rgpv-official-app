@@ -35,8 +35,10 @@ On the website the API is called on the same origin, so `EXPO_PUBLIC_DOMAIN` /
 
 ## Deploy
 
-- **Render**: `render.yaml` now runs `npm run web:build` in the build step, so the
-  existing `rgpv-api` service serves the website on its URL with no extra service.
+- **Render**: `npm run server:build` now builds the website first (npm's
+  `preserver:build` hook), so any Render build command that ends in
+  `npm run server:build` produces the website too. Recommended build command:
+  `npm install && npm run expo:static:build && npm run server:build`.
   Add the `EXPO_PUBLIC_FIREBASE_*` variables to the service's environment so they are
   available during the build.
 - **Replit**: the deployment build in `.replit` also runs `npm run web:build`.
