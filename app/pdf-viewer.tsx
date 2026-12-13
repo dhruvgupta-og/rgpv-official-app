@@ -6,6 +6,7 @@ import { useTheme } from "@/lib/theme";
 import { useEffect, useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ensureProfileComplete } from "@/lib/profile-guard";
+import { getDirectPdfUrl } from "@/lib/pdf-viewer";
 
 export default function PdfViewerScreen() {
   const { url, title, local } = useLocalSearchParams<{ url?: string; title?: string; local?: string }>();
@@ -16,6 +17,9 @@ export default function PdfViewerScreen() {
   const [hasAccess, setHasAccess] = useState(false);
 
   const decodedUrl = url ? decodeURIComponent(url) : "";
+  // On the website, links that still point at Google's viewer (it refuses to load in a
+  // frame there) open the PDF file directly instead.
+  const webUrl = Platform.OS === "web" ? getDirectPdfUrl(decodedUrl) : decodedUrl;
   const decodedTitle = title ? decodeURIComponent(title) : "PDF Viewer";
   const isLocalFile = local === "1";
   useEffect(() => {
@@ -66,11 +70,22 @@ export default function PdfViewerScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.topBarTitle}>{decodedTitle}</Text>
-        <View style={{ width: 36 }} />
+        {Platform.OS === "web" && webUrl ? (
+          <Pressable
+            onPress={() => window.open(webUrl, "_blank", "noopener")}
+            hitSlop={12}
+            style={styles.backBtn}
+            accessibilityLabel="Open PDF in a new tab"
+          >
+            <Ionicons name="open-outline" size={20} color={colors.text} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 36 }} />
+        )}
       </View>
       {decodedUrl ? (
         Platform.OS === "web" ? (
-          <iframe src={decodedUrl} style={styles.iframe as any} />
+          <iframe src={webUrl} title={decodedTitle} style={styles.iframe as any} />
         ) : (
           <WebView
             source={{ uri: decodedUrl }}

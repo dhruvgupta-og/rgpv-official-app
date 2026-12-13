@@ -1,3 +1,7 @@
+import { Platform } from "react-native";
+
+const GVIEW_PREFIX = "https://docs.google.com/gview";
+
 export function getViewerUrl(rawUrl: string) {
   const url = rawUrl.trim();
   if (!url) return url;
@@ -13,5 +17,20 @@ export function getViewerUrl(rawUrl: string) {
     }
   }
 
-  return `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(url)}`;
+  // Browsers show PDFs themselves, and Google's viewer refuses to load inside a frame
+  // on the website ("docs.google.com refused to connect"), so the web uses the file as is.
+  if (Platform.OS === "web") return url;
+
+  // The Android WebView can't render PDFs, so the app goes through Google's viewer.
+  return `${GVIEW_PREFIX}?embedded=true&url=${encodeURIComponent(url)}`;
+}
+
+/** The PDF file behind a viewer link (undoes the Google viewer wrapping). */
+export function getDirectPdfUrl(viewerUrl: string) {
+  if (!viewerUrl.startsWith(GVIEW_PREFIX)) return viewerUrl;
+  try {
+    return new URL(viewerUrl).searchParams.get("url") || viewerUrl;
+  } catch {
+    return viewerUrl;
+  }
 }
