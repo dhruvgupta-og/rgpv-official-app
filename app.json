@@ -29,7 +29,14 @@
       }
     },
     "web": {
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "RGPV Resources",
+      "shortName": "RGPV",
+      "description": "RGPV previous year papers, syllabus and study resources",
+      "themeColor": "#0A1628",
+      "backgroundColor": "#0A1628"
     },
     "plugins": [
       [

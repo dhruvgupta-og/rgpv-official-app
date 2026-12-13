@@ -119,7 +119,7 @@ function RecentPaperCard({ paper, subject }: { paper: Paper; subject?: Subject }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors, toggle, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [profileName, setProfileName] = useState<string | null>(null);

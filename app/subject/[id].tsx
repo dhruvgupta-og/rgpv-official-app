@@ -240,7 +240,7 @@ export default function SubjectScreen() {
   const [paperFilter, setPaperFilter] = useState<"All" | "Main" | "Mid Sem">("All");
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
-  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 

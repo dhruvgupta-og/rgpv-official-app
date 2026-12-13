@@ -1,5 +1,6 @@
 import { fetch } from "expo/fetch";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { Platform } from "react-native";
 
 /**
  * Gets the base URL for the Express API server (e.g., "http://localhost:3000")
@@ -13,6 +14,10 @@ export function getApiUrl(): string {
 
   const host = process.env.EXPO_PUBLIC_DOMAIN;
   if (!host) {
+    // On the website, the API is served from the same origin as the page.
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      return window.location.origin + "/";
+    }
     throw new Error("EXPO_PUBLIC_DOMAIN is not set");
   }
 

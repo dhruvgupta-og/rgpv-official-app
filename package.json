@@ -17,6 +17,8 @@
     "seed:it": "tsx scripts/reset-it-subjects.ts",
     "seed:branches": "tsx scripts/add-branches.ts",
     "start": "npx expo start",
+    "web": "npx expo start --web",
+    "web:build": "npx expo export --platform web --output-dir dist",
     "lint": "npx expo lint",
     "lint:fix": "npx expo lint --fix"
   },

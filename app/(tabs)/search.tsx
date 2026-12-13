@@ -51,7 +51,7 @@ function SubjectResultItem({ subject, branches }: { subject: Subject; branches: 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 

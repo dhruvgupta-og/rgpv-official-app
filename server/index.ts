@@ -160,6 +160,14 @@ function serveLandingPage({
   res.status(200).send(html);
 }
 
+// The website is the Expo web export (`npm run web:build`), written to dist/.
+const webBuildDir = path.resolve(process.cwd(), "dist");
+const webIndexPath = path.join(webBuildDir, "index.html");
+
+function hasWebBuild() {
+  return fs.existsSync(webIndexPath);
+}
+
 function configureExpoAndLanding(app: express.Application) {
   const templatePath = path.resolve(
     process.cwd(),
@@ -177,6 +185,15 @@ function configureExpoAndLanding(app: express.Application) {
       return next();
     }
 
+    if (req.path === "/get-app") {
+      return serveLandingPage({
+        req,
+        res,
+        landingPageTemplate,
+        appName,
+      });
+    }
+
     if (req.path !== "/" && req.path !== "/manifest") {
       return next();
     }
@@ -186,7 +203,8 @@ function configureExpoAndLanding(app: express.Application) {
       return serveExpoManifest(platform, res);
     }
 
-    if (req.path === "/") {
+    // With a web build present, "/" is the website; the Expo Go landing page moves to /get-app.
+    if (req.path === "/" && !hasWebBuild()) {
       return serveLandingPage({
         req,
         res,
@@ -201,7 +219,24 @@ function configureExpoAndLanding(app: express.Application) {
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
 
+  if (hasWebBuild()) {
+    log(`Serving website from ${webBuildDir}`);
+    app.use(express.static(webBuildDir, { index: "index.html" }));
+  }
+
   log("Expo routing: Checking expo-platform header on / and /manifest");
+}
+
+// Single-page fallback: any other GET for a page (e.g. /subject/123) loads the website,
+// and expo-router renders the matching screen in the browser.
+function setupWebFallback(app: express.Application) {
+  if (!hasWebBuild()) return;
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();
+    if (!req.accepts("html")) return next();
+    res.sendFile(webIndexPath);
+  });
 }
 
 function setupErrorHandler(app: express.Application) {
@@ -234,6 +269,7 @@ function setupErrorHandler(app: express.Application) {
 
   const server = await registerRoutes(app);
 
+  setupWebFallback(app);
   setupErrorHandler(app);
 
   const port = parseInt(process.env.PORT || "5000", 10);

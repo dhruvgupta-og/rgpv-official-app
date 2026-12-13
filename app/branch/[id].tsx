@@ -81,7 +81,7 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
 export default function BranchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
