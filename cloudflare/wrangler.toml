@@ -8,6 +8,6 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "rgpv"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "071abc86-0d36-4951-b933-f094a4a0efe5"
 
 # Secret shared with Vercel. Set it with: npx wrangler secret put DATA_API_SECRET
