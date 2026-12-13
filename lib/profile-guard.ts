@@ -1,5 +1,6 @@
 import { Alert } from "react-native";
-import { auth, db } from "@/lib/firebase-client";
+import { auth } from "@/lib/firebase-client";
+import { fetchMyProfile } from "@/lib/remote-profile";
 import { getStoredProfile, isStoredProfileComplete } from "@/lib/profile-storage";
 
 export async function ensureProfileComplete(onIncomplete?: () => void) {
@@ -15,8 +16,7 @@ export async function ensureProfileComplete(onIncomplete?: () => void) {
     return false;
   }
 
-  const snap = await db.collection("profiles").doc(user.uid).get();
-  const data = snap.exists ? (snap.data() as any) : {};
+  const data = ((await fetchMyProfile(user).catch(() => null)) || {}) as any;
   const ok = isStoredProfileComplete(data);
   if (!ok) {
     Alert.alert("Complete profile", "Please fill and save your profile with email to access content.");

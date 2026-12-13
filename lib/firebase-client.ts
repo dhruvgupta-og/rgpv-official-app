@@ -1,6 +1,6 @@
+// Firebase is used only for Google sign-in. App data lives in Cloudflare D1 behind the API.
 import firebase from "firebase/compat/app";
 import "firebase/compat/auth";
-import "firebase/compat/firestore";
 import { Platform } from "react-native";
 
 const firebaseConfig = {
@@ -20,7 +20,6 @@ if (!firebase.apps.length) {
 export { firebase };
 export const firebaseApp = firebase.app();
 export const auth = firebase.auth();
-export const db = firebase.firestore();
 
 if (Platform.OS === "web") {
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});

@@ -1,0 +1,13 @@
+# Cloudflare Worker that gives the Vercel API access to D1 (all app data).
+# Files (PDFs, posters) stay in Firebase Storage, so no R2 bucket is needed.
+# Deploy: cd cloudflare && npx wrangler deploy   (see CLOUDFLARE.md)
+name = "rgpv-data"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rgpv"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Secret shared with Vercel. Set it with: npx wrangler secret put DATA_API_SECRET

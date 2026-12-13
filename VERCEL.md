@@ -10,7 +10,8 @@ One Vercel project serves both parts:
 Because the website and API share one domain, no CORS setup is needed for the website.
 The Android app calls the API without an Origin header, so it isn't affected by CORS.
 
-Data stays in Firestore and files in Firebase Storage for now (see "Database" below).
+Data lives in Cloudflare D1 once `DATA_API_URL` is set (see CLOUDFLARE.md); until then the
+API uses Firestore. Uploaded files stay in Firebase Storage.
 
 ## One-time setup in Vercel
 
@@ -27,6 +28,7 @@ Data stays in Firestore and files in Firebase Storage for now (see "Database" be
    | `FIREBASE_STORAGE_BUCKET` | `rgpv-01.appspot.com` |
    | `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` | same as on Render |
    | `OPENAI_API_KEY` | if PYQ analysis is used |
+   | `DATA_API_URL` / `DATA_API_SECRET` | the rgpv-data Worker (CLOUDFLARE.md) |
    | `NODE_ENV` | `production` |
 
    Do **not** set `EXPO_PUBLIC_API_URL` on Vercel: the website then calls the API on its
@@ -57,7 +59,7 @@ Keep Render running until the app points at the new URL:
 ## Limits to know about
 
 - **Uploads over 4.5 MB fail on Vercel** (its request body limit). Admin PDF uploads
-  larger than that need to go straight from the browser to storage (signed upload URL);
+  larger than that need to go straight from the browser to Firebase Storage;
   the server-side 20 MB multer limit doesn't help here.
 - Functions stop after 60 s (`maxDuration` in `vercel.json`). The PYQ analysis call to
   OpenAI must finish within that.
@@ -66,6 +68,4 @@ Keep Render running until the app points at the new URL:
 
 ## Database
 
-Moving the data from Firestore to Cloudflare is a separate step, planned on its own:
-the app's sign-in (Firebase Auth) and the profile screen read Firestore directly
-from the phone, so it touches the app as well as the server.
+See CLOUDFLARE.md for moving the data to D1.
