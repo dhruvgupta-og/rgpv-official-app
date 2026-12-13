@@ -8,9 +8,12 @@ import { getAdminSession, createAdminSession, clearAdminSession, ensureBootstrap
 import { getStorageBucket } from "./firebase";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
+// Serverless hosts (Vercel) have a read-only filesystem; uploads go to Firebase Storage anyway.
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch {}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -1342,7 +1345,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const branch = await storage.createBranch(req.body);
       await storage.createAuditLog({
-        userId: (_req as any).adminUser?.id,
+        userId: (req as any).adminUser?.id,
         action: "create",
         entity: "branch",
         entityId: branch.id,
@@ -1871,7 +1874,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       await seedDatabase();
       await storage.createAuditLog({
-        userId: (req as any).adminUser?.id,
+        userId: (_req as any).adminUser?.id,
         action: "seed",
         entity: "database",
         entityId: "seed",
