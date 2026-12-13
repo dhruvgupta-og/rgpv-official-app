@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "@/lib/theme";
+import { getApiUrl } from "@/lib/query-client";
 import { useState } from "react";
 
 export default function AdminLayout() {
@@ -16,7 +17,7 @@ export default function AdminLayout() {
 
   const checkAdminAccess = async () => {
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_DOMAIN || "http://localhost:5000"}/api/admin/session`);
+      const response = await fetch(new URL("/api/admin/session", getApiUrl()).toString());
       const data = await response.json();
       if (!data.authenticated) {
         router.replace("/");

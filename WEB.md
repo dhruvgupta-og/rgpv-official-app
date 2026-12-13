@@ -7,8 +7,8 @@ second codebase to keep in sync.
 ## Run it locally
 
 1. Create a `.env` with the same values the app already uses (`EXPO_PUBLIC_FIREBASE_*`,
-   and `EXPO_PUBLIC_API_URL` pointing at a running backend, for example
-   `http://localhost:5000/`). Optional: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+   and `EXPO_PUBLIC_WEB_API_URL=http://localhost:5000/` so the dev website reaches the local
+   backend). Optional: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 2. Start the backend: `npm run server:dev`
 3. Start the website with hot reload: `npm run web` (opens http://localhost:8081)
 
@@ -28,8 +28,9 @@ When `dist/` exists, the Express server:
 - moves the old "open in Expo Go" landing page to `/get-app`;
 - still answers native clients that send the `expo-platform` header with their manifest.
 
-On the website the API is called on the same origin, so `EXPO_PUBLIC_DOMAIN` /
-`EXPO_PUBLIC_API_URL` can be left unset at build time when the site and API share a domain.
+The website always calls the API on its own domain; `EXPO_PUBLIC_API_URL` and
+`EXPO_PUBLIC_DOMAIN` only affect the phone app. Use `EXPO_PUBLIC_WEB_API_URL` only for local
+web development against a separate backend.
 `EXPO_PUBLIC_*` values are baked in at build time: rebuild after changing them
 (`npx expo export --platform web --output-dir dist --clear`).
 
