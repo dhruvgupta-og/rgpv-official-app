@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert } from "react-native";
 import { useTheme } from "@/lib/theme";
+import { getApiUrl } from "@/lib/query-client";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
@@ -37,7 +38,7 @@ export default function BulkImportPage() {
       formData.append("file", file);
 
       const response = await fetch(
-        `${process.env.EXPO_PUBLIC_DOMAIN || "http://localhost:5000"}/api/admin/import/${type}`,
+        new URL(`/api/admin/import/${type}`, getApiUrl()).toString(),
         {
           method: "POST",
           body: formData,
