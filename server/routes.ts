@@ -772,7 +772,8 @@ const csvUpload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  await ensureBootstrapAdmin();
+  // A failure here (e.g. the database is unreachable) must not stop the whole API from starting.
+  await ensureBootstrapAdmin().catch((err) => console.error("Could not create the bootstrap admin:", err));
 
   const requireAdmin = (req: Request, res: Response, next: () => void) => {
     getAdminSession(req)
