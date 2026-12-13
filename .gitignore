@@ -45,3 +45,4 @@ rgpv-01-firebase-adminsdk-fbsvc-bd0c8f74d5.json
 # server builds
 server_dist/
 static-build/
+.env*
