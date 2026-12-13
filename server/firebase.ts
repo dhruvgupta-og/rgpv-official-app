@@ -10,7 +10,17 @@ function initFirebase() {
   if (app) return app;
   let serviceAccount: any;
   if (process.env.FIREBASE_ADMIN_CREDENTIALS_JSON) {
-    serviceAccount = JSON.parse(process.env.FIREBASE_ADMIN_CREDENTIALS_JSON);
+    try {
+      serviceAccount = JSON.parse(process.env.FIREBASE_ADMIN_CREDENTIALS_JSON);
+    } catch {
+      throw new Error(
+        "FIREBASE_ADMIN_CREDENTIALS_JSON is not valid JSON. Paste the whole service-account file content as the value.",
+      );
+    }
+    // Some dashboards turn the key's "\n" into real line breaks or keep them escaped twice.
+    if (typeof serviceAccount.private_key === "string") {
+      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
+    }
   } else {
     const credPath = process.env.FIREBASE_ADMIN_CREDENTIALS;
     if (!credPath) {
