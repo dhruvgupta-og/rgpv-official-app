@@ -3,7 +3,7 @@ services:
     name: rgpv-api
     env: node
     plan: free
-    buildCommand: npm install && npm run expo:static:build && npm run web:build && npm run server:build
+    buildCommand: npm install && npm run expo:static:build && npm run server:build
     startCommand: node server_dist/index.cjs
     envVars:
       - key: NODE_ENV
