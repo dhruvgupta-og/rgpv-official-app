@@ -139,10 +139,6 @@ function AuthGate() {
 
       setProfileComplete(isComplete);
       setProfileReady(true);
-
-      if (!isComplete) {
-        router.replace("/profile");
-      }
     };
 
     (async () => {
@@ -172,76 +168,10 @@ function AuthGate() {
     }
   }, [response]);
 
-  React.useEffect(() => {
-    if (user && !hasRedirectedRef.current && pathname !== "/profile") {
-      hasRedirectedRef.current = true;
-      router.replace("/profile");
-    }
-  }, [user, pathname, router]);
-
   if (user) {
     return (
       <View style={{ flex: 1 }}>
         <RootLayoutNav />
-        {!profileReady ? (
-          <View
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: colors.background + "F2",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-            }}
-          >
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={{ fontFamily: "Inter_500Medium", marginTop: 10, color: colors.text }}>
-              Checking your profile...
-            </Text>
-          </View>
-        ) : null}
-        {profileReady && !profileComplete && pathname !== "/profile" ? (
-          <View
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: colors.background + "F2",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-            }}
-          >
-            <View
-              style={{
-                width: "100%",
-                maxWidth: 420,
-                borderRadius: 20,
-                padding: 20,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-              }}
-            >
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: colors.text, marginBottom: 6 }}>
-                Complete Your Profile
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textSecondary, marginBottom: 14 }}>
-                Please fill your name, branch, year, college, and email to continue.
-              </Text>
-              <Pressable
-                onPress={() => router.replace("/profile")}
-                style={{
-                  backgroundColor: colors.primary,
-                  borderRadius: 12,
-                  paddingVertical: 10,
-                  alignItems: "center",
-                }}
-              >
-                <Text style={{ fontFamily: "Inter_600SemiBold", color: "white" }}>Go to Profile</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
       </View>
     );
   }
