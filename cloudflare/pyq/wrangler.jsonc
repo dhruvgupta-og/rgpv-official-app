@@ -1,0 +1,7 @@
+// Static host for the PYQ PDFs (no code). Files come from ../../pyq-site, built by
+// scripts/import-pyq-folder.ts --stage. Deploy: npx wrangler deploy (from this folder).
+{
+  "name": "rgpv-pyq",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../../pyq-site" }
+}
