@@ -33,7 +33,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 SplashScreen.preventAutoHideAsync();
 
-Notifications.setNotificationHandler({
+if (Platform.OS !== "web") Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldPlaySound: true,
@@ -51,6 +51,24 @@ function RootLayoutNav() {
       <Stack.Screen name="subject/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="admin" options={{ headerShown: false }} />
     </Stack>
+  );
+}
+
+// Google.useAuthRequest throws on web when no web client id is configured, which would
+// blank the whole website. Platform.OS never changes at runtime, so picking the hook once is safe.
+const useGoogleAuthRequest: typeof Google.useAuthRequest =
+  Platform.OS === "web" && !process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+    ? (() => [null, null, async () => ({ type: "dismiss" })]) as unknown as typeof Google.useAuthRequest
+    : Google.useAuthRequest;
+
+// On wide screens, keep the website at a readable width instead of stretching edge to edge.
+function WebFrame({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
+  if (Platform.OS !== "web") return <>{children}</>;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ flex: 1, width: "100%", maxWidth: 1080, alignSelf: "center" }}>{children}</View>
+    </View>
   );
 }
 
@@ -82,7 +100,7 @@ function AuthGate() {
   );
   const promptOptions = isExpoGo ? { useProxy: true, projectNameForProxy: "@dhruvhereyo0s-organization/rgpv-pyq" } : undefined;
 
-  const [request, response, promptAsync] = Google.useAuthRequest({
+  const [request, response, promptAsync] = useGoogleAuthRequest({
     webClientId: googleWebClientId,
     expoClientId: googleWebClientId,
     androidClientId: googleAndroidClientId,
@@ -235,7 +253,8 @@ function AuthGate() {
 }
 
 async function registerForPushNotifications() {
-  if (!Device.isDevice) return;
+  // Expo push tokens are for the native app only.
+  if (Platform.OS === "web" || !Device.isDevice) return;
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
@@ -311,7 +330,9 @@ export default function RootLayout() {
                 <ThemeProvider>
                   <ThemedStatusBar />
                   <AnalyticsListener />
-                  <AuthGate />
+                  <WebFrame>
+                    <AuthGate />
+                  </WebFrame>
                   <UpdatePrompt />
                 </ThemeProvider>
               </BookmarksProvider>

@@ -1,5 +1,9 @@
 import React, { createContext, useContext, ReactNode, useState } from 'react';
 import * as Updates from 'expo-updates';
+import { Platform } from 'react-native';
+
+// Over-the-air updates only apply to the native app; the website always serves the latest build.
+const updatesSupported = Platform.OS !== 'web';
 
 interface UpdatesContextType {
   isUpdateAvailable: boolean;
@@ -19,7 +23,7 @@ export function UpdatesProvider({ children }: UpdatesProviderProps): React.React
   const [isChecking, setIsChecking] = useState(false);
 
   const checkForUpdates = async () => {
-    if (__DEV__) return;
+    if (__DEV__ || !updatesSupported) return;
 
     try {
       setIsChecking(true);
@@ -37,7 +41,7 @@ export function UpdatesProvider({ children }: UpdatesProviderProps): React.React
   };
 
   React.useEffect(() => {
-    if (!__DEV__) {
+    if (!__DEV__ && updatesSupported) {
       checkForUpdates();
     }
   }, []);

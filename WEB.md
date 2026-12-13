@@ -1,0 +1,54 @@
+# RGPV Resources website
+
+The website is the same Expo app built for the web target (react-native-web), so every
+screen, the API and the content are shared with the Android/iOS app. There is no
+second codebase to keep in sync.
+
+## Run it locally
+
+1. Create a `.env` with the same values the app already uses (`EXPO_PUBLIC_FIREBASE_*`,
+   and `EXPO_PUBLIC_API_URL` pointing at a running backend, for example
+   `http://localhost:5000/`). Optional: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+2. Start the backend: `npm run server:dev`
+3. Start the website with hot reload: `npm run web` (opens http://localhost:8081)
+
+## Build and serve it from the Express server (production)
+
+```bash
+npm run web:build      # writes the static site to dist/
+npm run server:build
+npm run server:prod    # serves the website at /, the API at /api, admin at /admin
+```
+
+When `dist/` exists, the Express server:
+
+- serves the website at `/` and on every page URL (`/branch/cse`, `/subject/123`, …),
+  so links and refreshes work;
+- keeps `/api/*`, `/uploads/*` and the HTML admin panel at `/admin` unchanged;
+- moves the old "open in Expo Go" landing page to `/get-app`;
+- still answers native clients that send the `expo-platform` header with their manifest.
+
+On the website the API is called on the same origin, so `EXPO_PUBLIC_DOMAIN` /
+`EXPO_PUBLIC_API_URL` can be left unset at build time when the site and API share a domain.
+`EXPO_PUBLIC_*` values are baked in at build time: rebuild after changing them
+(`npx expo export --platform web --output-dir dist --clear`).
+
+## Deploy
+
+- **Render**: `render.yaml` now runs `npm run web:build` in the build step, so the
+  existing `rgpv-api` service serves the website on its URL with no extra service.
+  Add the `EXPO_PUBLIC_FIREBASE_*` variables to the service's environment so they are
+  available during the build.
+- **Replit**: the deployment build in `.replit` also runs `npm run web:build`.
+- **Static hosting only** (Vercel, Netlify, Firebase Hosting): deploy `dist/` with a
+  rewrite of all paths to `/index.html`, and set `EXPO_PUBLIC_API_URL` to the backend URL
+  at build time. The backend then needs that site's origin added to its CORS list in
+  `server/index.ts`.
+
+## What differs on the web
+
+- Push notifications, over-the-air updates, screenshot blocking and haptics are
+  native-only and are skipped in the browser.
+- "Download" on a paper saves it to My Downloads as a link and opens it in the browser's
+  PDF viewer, instead of storing the file on the device.
+- Analytics ids are kept in `localStorage`, because `expo-secure-store` has no web version.

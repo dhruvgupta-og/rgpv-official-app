@@ -1,8 +1,19 @@
-import * as SecureStore from "expo-secure-store";
+import * as NativeSecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { v4 as uuidv4 } from "uuid";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { getApiUrl } from "./query-client";
+
+// expo-secure-store has no web implementation, so the website keeps these ids in localStorage.
+const SecureStore =
+  Platform.OS === "web"
+    ? {
+        getItemAsync: async (key: string) => globalThis.localStorage?.getItem(key) ?? null,
+        setItemAsync: async (key: string, value: string) => globalThis.localStorage?.setItem(key, value),
+        deleteItemAsync: async (key: string) => globalThis.localStorage?.removeItem(key),
+      }
+    : NativeSecureStore;
 
 // Storage keys
 const SESSION_ID_KEY = "analytics_session_id";
@@ -66,7 +77,7 @@ class Analytics {
           deviceId: this.deviceId,
           sessionId: this.sessionId,
           appVersion: Constants.expoConfig?.version || "unknown",
-          osVersion: Device.osVersion || "unknown",
+          osVersion: Device.osVersion || (Platform.OS === "web" ? "web" : "unknown"),
           deviceModel: Device.modelName || "unknown",
         }),
       }).catch(() => {}); // Silently fail if offline
