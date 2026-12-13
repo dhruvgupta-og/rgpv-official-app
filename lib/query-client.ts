@@ -7,6 +7,15 @@ import { Platform } from "react-native";
  * @returns {string} The API base URL
  */
 export function getApiUrl(): string {
+  // The website always talks to the API on its own domain (Vercel or Render serves both),
+  // so a stale EXPO_PUBLIC_API_URL meant for the phone app can't point it at the wrong server.
+  // For local web development against a separate API, set EXPO_PUBLIC_WEB_API_URL.
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    const webUrl = process.env.EXPO_PUBLIC_WEB_API_URL;
+    if (webUrl) return webUrl.endsWith("/") ? webUrl : webUrl + "/";
+    return window.location.origin + "/";
+  }
+
   const explicitUrl = process.env.EXPO_PUBLIC_API_URL;
   if (explicitUrl) {
     return explicitUrl.endsWith("/") ? explicitUrl : explicitUrl + "/";
