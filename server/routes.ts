@@ -6,7 +6,6 @@ import fs from "fs";
 import { storage } from "./storage";
 import { getAdminSession, createAdminSession, clearAdminSession, ensureBootstrapAdmin } from "./auth";
 import { getStorageBucket, verifyFirebaseIdToken } from "./firebase";
-import { useR2, uploadToR2 } from "./files";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads");
 // Serverless hosts (Vercel) have a read-only filesystem; uploads go to Firebase Storage anyway.
@@ -31,7 +30,6 @@ const upload = multer({
 async function uploadPdfToFirebase(file: Express.Multer.File) {
   const safeName = file.originalname.replace(/[^a-zA-Z0-9_.-]/g, "_");
   const fileName = `papers/${Date.now()}-${safeName}`;
-  if (useR2()) return uploadToR2(fileName, file.buffer, file.mimetype);
   const bucket = getStorageBucket();
   const fileRef = bucket.file(fileName);
   await fileRef.save(file.buffer, {
@@ -60,7 +58,6 @@ const imageUpload = multer({
 async function uploadImageToFirebase(file: Express.Multer.File) {
   const safeName = file.originalname.replace(/[^a-zA-Z0-9_.-]/g, "_");
   const fileName = `posters/${Date.now()}-${safeName}`;
-  if (useR2()) return uploadToR2(fileName, file.buffer, file.mimetype);
   const { getStorage } = require("firebase-admin/storage");
   
   const project = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "rgpv-01";

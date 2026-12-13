@@ -10,8 +10,8 @@ One Vercel project serves both parts:
 Because the website and API share one domain, no CORS setup is needed for the website.
 The Android app calls the API without an Origin header, so it isn't affected by CORS.
 
-Data lives in Cloudflare D1 and files in R2 once `DATA_API_URL` is set (see CLOUDFLARE.md);
-until then the API uses Firestore and Firebase Storage.
+Data lives in Cloudflare D1 once `DATA_API_URL` is set (see CLOUDFLARE.md); until then the
+API uses Firestore. Uploaded files stay in Firebase Storage.
 
 ## One-time setup in Vercel
 
@@ -59,7 +59,7 @@ Keep Render running until the app points at the new URL:
 ## Limits to know about
 
 - **Uploads over 4.5 MB fail on Vercel** (its request body limit). Admin PDF uploads
-  larger than that need to go straight from the browser to R2;
+  larger than that need to go straight from the browser to Firebase Storage;
   the server-side 20 MB multer limit doesn't help here.
 - Functions stop after 60 s (`maxDuration` in `vercel.json`). The PYQ analysis call to
   OpenAI must finish within that.
@@ -68,4 +68,4 @@ Keep Render running until the app points at the new URL:
 
 ## Database
 
-See CLOUDFLARE.md for D1 (data) and R2 (files).
+See CLOUDFLARE.md for moving the data to D1.
