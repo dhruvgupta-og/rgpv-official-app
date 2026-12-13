@@ -5,6 +5,10 @@ name = "rgpv-data"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# Served at https://data.rgpvpaper.in (Cloudflare creates the DNS record itself).
+workers_dev = true
+# routes = [{ pattern = "data.rgpvpaper.in", custom_domain = true }]  # enable once the old data.rgpvpaper.in DNS records are removed
+
 [[d1_databases]]
 binding = "DB"
 database_name = "rgpv"
