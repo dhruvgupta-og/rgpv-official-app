@@ -14,7 +14,8 @@ import { BookmarksProvider } from "@/lib/bookmarks";
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
-import { auth, db, firebase } from "@/lib/firebase-client";
+import { auth, firebase } from "@/lib/firebase-client";
+import { fetchMyProfile } from "@/lib/remote-profile";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
@@ -147,16 +148,12 @@ function AuthGate() {
     (async () => {
       await syncProfileState();
 
-      const ref = db.collection("profiles").doc(user.uid);
-      unsubscribe = ref.onSnapshot(
-        (snap) => {
-          const data = snap.exists ? (snap.data() as any) : {};
-          syncProfileState(data);
-        },
-        () => {
-          syncProfileState();
-        },
-      );
+      try {
+        const data = await fetchMyProfile(user);
+        await syncProfileState(data || {});
+      } catch {
+        await syncProfileState();
+      }
     })();
 
     return () => {

@@ -7,7 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { auth, db, firebase } from "@/lib/firebase-client";
+import { auth, firebase } from "@/lib/firebase-client";
+import { fetchMyProfile } from "@/lib/remote-profile";
 import { apiRequest } from "@/lib/query-client";
 import { getViewerUrl } from "@/lib/pdf-viewer";
 import { useBookmarks } from "@/lib/bookmarks";
@@ -76,10 +77,7 @@ export default function ProfileScreen() {
       let remoteProfile: Partial<StoredProfile> | null = null;
 
       if (user) {
-        const snap = await db.collection("profiles").doc(user.uid).get();
-        if (snap.exists) {
-          remoteProfile = snap.data() as Partial<StoredProfile>;
-        }
+        remoteProfile = (await fetchMyProfile(user).catch(() => null)) as Partial<StoredProfile> | null;
       }
 
       const profile: StoredProfile = {
@@ -175,23 +173,6 @@ export default function ProfileScreen() {
         console.warn("Profile API sync failed", syncError);
       }
 
-      if (user) {
-        try {
-          await db.collection("profiles").doc(user.uid).set(
-            {
-              ...profile,
-              email: normalizedEmail,
-              firebaseUid: user.uid,
-              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            },
-            { merge: true },
-          );
-        } catch (syncError) {
-          syncedEverywhere = false;
-          console.warn("Profile Firestore sync failed", syncError);
-        }
-      }
-
       setName(profile.name);
       setBranchId(profile.branchId);
       setYear(profile.year);
@@ -226,38 +207,13 @@ export default function ProfileScreen() {
     setShowForm(true);
   };
 
-  const deleteFirestoreProfiles = async (deviceId?: string | null, firebaseUid?: string | null) => {
-    const refs = new Map<string, firebase.firestore.DocumentReference>();
-
-    if (firebaseUid) {
-      refs.set(firebaseUid, db.collection("profiles").doc(firebaseUid));
-
-      const firebaseUidSnap = await db.collection("profiles").where("firebaseUid", "==", firebaseUid).get();
-      firebaseUidSnap.docs.forEach((doc) => refs.set(doc.id, doc.ref));
-    }
-
-    if (deviceId) {
-      const deviceSnap = await db.collection("profiles").where("deviceId", "==", deviceId).get();
-      deviceSnap.docs.forEach((doc) => refs.set(doc.id, doc.ref));
-    }
-
-    if (!refs.size) {
-      return 0;
-    }
-
-    const batch = db.batch();
-    refs.forEach((ref) => batch.delete(ref));
-    await batch.commit();
-    return refs.size;
-  };
-
   const performDeleteProfile = async () => {
     setDeleting(true);
     try {
       const localProfile = await getStoredProfile();
       const user = auth.currentUser;
 
-      const localDeleted = await deleteFirestoreProfiles(localProfile?.deviceId || null, user?.uid || null).catch(() => 0);
+      const localDeleted = 0;
 
       let apiDeleted = 0;
       try {

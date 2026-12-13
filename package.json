@@ -14,6 +14,7 @@
     "vercel-build": "npm run web:build && esbuild server/app.ts --platform=node --packages=external --bundle --format=cjs --outfile=server_dist/app.cjs",
     "server:prod": "NODE_ENV=production node server_dist/index.cjs",
     "db:push": "drizzle-kit push",
+    "migrate:cloudflare": "tsx scripts/migrate-to-cloudflare.ts",
     "seed:cse": "tsx scripts/reset-cse-subjects.ts",
     "seed:aiml": "tsx scripts/reset-aiml-subjects.ts",
     "seed:it": "tsx scripts/reset-it-subjects.ts",

@@ -1,8 +1,9 @@
-import { getFirestore, FieldValue } from "./firebase";
+import { getDatabase, FieldValue } from "./datastore";
+import type { DocumentReference } from "./docdb";
 
-const db = getFirestore();
+const db = getDatabase();
 
-function toDoc<T extends Record<string, any>>(doc: FirebaseFirestore.DocumentSnapshot): T | undefined {
+function toDoc<T extends Record<string, any>>(doc: { exists: boolean; data(): any }): T | undefined {
   if (!doc.exists) return undefined;
   return doc.data() as T;
 }
@@ -383,7 +384,7 @@ export const storage = {
     const firebaseUid = String(data.firebaseUid || "").trim();
     const deviceId = String(data.deviceId || "").trim();
 
-    let ref: FirebaseFirestore.DocumentReference | null = null;
+    let ref: DocumentReference | null = null;
     let createdAt = now();
 
     if (firebaseUid) {
@@ -449,6 +450,13 @@ export const storage = {
     );
   },
 
+  async getProfileByFirebaseUid(firebaseUid: string) {
+    const direct = await db.collection("profiles").doc(firebaseUid).get();
+    if (direct.exists) return direct.data();
+    const snap = await db.collection("profiles").where("firebaseUid", "==", firebaseUid).limit(1).get();
+    return snap.docs[0]?.data();
+  },
+
   async getProfileByDeviceId(deviceId: string) {
     const snap = await db.collection("profiles").where("deviceId", "==", deviceId).limit(1).get();
     return snap.docs[0]?.data();
@@ -457,7 +465,7 @@ export const storage = {
   async deleteProfile(data: { deviceId?: string; firebaseUid?: string }) {
     const deviceId = String(data.deviceId || "").trim();
     const firebaseUid = String(data.firebaseUid || "").trim();
-    const refs = new Map<string, FirebaseFirestore.DocumentReference>();
+    const refs = new Map<string, DocumentReference>();
 
     if (firebaseUid) {
       const ref = db.collection("profiles").doc(firebaseUid);

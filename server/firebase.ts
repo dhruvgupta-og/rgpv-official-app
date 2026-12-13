@@ -43,3 +43,23 @@ export function getStorageBucket() {
 }
 
 export const FieldValue = AdminFieldValue;
+
+/**
+ * Verifies a Firebase ID token from the app's Google sign-in and returns its uid/email.
+ * Only needs the project id, so it works even without service-account credentials.
+ */
+export async function verifyFirebaseIdToken(idToken: string) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { getAuth } = require("firebase-admin/auth");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { getApps } = require("firebase-admin/app");
+  if (!app) {
+    const hasCredentials = !!(process.env.FIREBASE_ADMIN_CREDENTIALS_JSON || process.env.FIREBASE_ADMIN_CREDENTIALS);
+    if (hasCredentials) initFirebase();
+    else if (!getApps().length) {
+      app = initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "rgpv-01" });
+    }
+  }
+  const decoded = await getAuth(app || undefined).verifyIdToken(idToken);
+  return { uid: decoded.uid as string, email: (decoded.email as string | undefined) || null };
+}

@@ -1,0 +1,16 @@
+# Cloudflare Worker that gives the Vercel API access to D1 (data) and R2 (PDFs, posters).
+# Deploy: cd cloudflare && npx wrangler deploy   (see CLOUDFLARE.md)
+name = "rgpv-data"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rgpv"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "rgpv-files"
+
+# Secret shared with Vercel. Set it with: npx wrangler secret put DATA_API_SECRET

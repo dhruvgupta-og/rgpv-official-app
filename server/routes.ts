@@ -5,7 +5,8 @@ import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
 import { getAdminSession, createAdminSession, clearAdminSession, ensureBootstrapAdmin } from "./auth";
-import { getStorageBucket } from "./firebase";
+import { getStorageBucket, verifyFirebaseIdToken } from "./firebase";
+import { useR2, uploadToR2 } from "./files";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads");
 // Serverless hosts (Vercel) have a read-only filesystem; uploads go to Firebase Storage anyway.
@@ -28,9 +29,10 @@ const upload = multer({
 });
 
 async function uploadPdfToFirebase(file: Express.Multer.File) {
-  const bucket = getStorageBucket();
   const safeName = file.originalname.replace(/[^a-zA-Z0-9_.-]/g, "_");
   const fileName = `papers/${Date.now()}-${safeName}`;
+  if (useR2()) return uploadToR2(fileName, file.buffer, file.mimetype);
+  const bucket = getStorageBucket();
   const fileRef = bucket.file(fileName);
   await fileRef.save(file.buffer, {
     contentType: file.mimetype,
@@ -58,6 +60,7 @@ const imageUpload = multer({
 async function uploadImageToFirebase(file: Express.Multer.File) {
   const safeName = file.originalname.replace(/[^a-zA-Z0-9_.-]/g, "_");
   const fileName = `posters/${Date.now()}-${safeName}`;
+  if (useR2()) return uploadToR2(fileName, file.buffer, file.mimetype);
   const { getStorage } = require("firebase-admin/storage");
   
   const project = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "rgpv-01";
@@ -1188,6 +1191,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ---- PROFILES ----
+  // The signed-in user's own profile. The app sends its Firebase ID token (Google sign-in).
+  app.get("/api/profile/me", async (req: Request, res: Response) => {
+    try {
+      const header = String(req.header("authorization") || "");
+      const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+      if (!token) return res.status(401).json({ error: "Sign-in required" });
+      let uid: string;
+      try {
+        uid = (await verifyFirebaseIdToken(token)).uid;
+      } catch {
+        return res.status(401).json({ error: "Invalid sign-in token" });
+      }
+      const profile = await storage.getProfileByFirebaseUid(uid);
+      res.json(profile || null);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.post("/api/profile", async (req: Request, res: Response) => {
     try {
       const { deviceId, name, branchId, year, collegeName, email, firebaseUid } = req.body || {};

@@ -11,7 +11,8 @@ import type { Branch, Paper, Subject } from "@/lib/rgpv-data";
 import { getApiUrl } from "@/lib/query-client";
 import { getViewerUrl } from "@/lib/pdf-viewer";
 import { ensureProfileComplete } from "@/lib/profile-guard";
-import { auth, db } from "@/lib/firebase-client";
+import { auth } from "@/lib/firebase-client";
+import { fetchMyProfile } from "@/lib/remote-profile";
 import { getStoredProfile } from "@/lib/profile-storage";
 
 function getFirstName(fullName?: string | null) {
@@ -144,8 +145,7 @@ export default function HomeScreen() {
           }
 
           try {
-            const snap = await db.collection("profiles").doc(user.uid).get();
-            const data = snap.exists ? (snap.data() as any) : {};
+            const data = ((await fetchMyProfile(user)) || {}) as any;
             const remoteFirstName = getFirstName(data?.name || user.displayName);
             if (active) setProfileName(remoteFirstName);
           } catch {
