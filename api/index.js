@@ -3,8 +3,7 @@
 // vercel.json rewrites /api/*, /admin, /uploads/* and /get-app here.
 //
 // If the app can't start (missing or malformed env var, bad credentials JSON, …) every request
-// gets a 500 with the reason, instead of Vercel's bare FUNCTION_INVOCATION_FAILED page, and the
-// full error is printed to the function log.
+// gets a plain 500 and the error is printed to the function log (never to the response).
 
 let ready = null;
 
@@ -14,7 +13,7 @@ function start() {
       .then(() => require("../server_dist/app.cjs").createApp())
       .then(({ app }) => app)
       .catch((err) => {
-        console.error("API failed to start:", err);
+        console.error("API failed to start:", (err && err.message) || err);
         ready = null; // try again on the next request
         throw err;
       });
@@ -29,7 +28,8 @@ module.exports = async (req, res) => {
   } catch (err) {
     res.statusCode = 500;
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ error: "API failed to start", reason: String((err && err.message) || err) }));
+    // Never put the reason in the response: it can contain env values. It is in the function log.
+    res.end(JSON.stringify({ error: "API failed to start. See the Vercel function log for the reason." }));
     return;
   }
   return app(req, res);

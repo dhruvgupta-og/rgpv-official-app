@@ -6,29 +6,39 @@ import path from "path";
 
 let app: App | null = null;
 
+function parseServiceAccount(raw: string, name: string) {
+  let serviceAccount: any;
+  try {
+    serviceAccount = JSON.parse(raw);
+  } catch {
+    // Don't include the value: it is a secret.
+    throw new Error(`${name} is not valid JSON. Paste the whole service-account file content as the value.`);
+  }
+  // Some dashboards keep the key's "\n" escaped twice.
+  if (typeof serviceAccount.private_key === "string") {
+    serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
+  }
+  return serviceAccount;
+}
+
 function initFirebase() {
   if (app) return app;
   let serviceAccount: any;
-  if (process.env.FIREBASE_ADMIN_CREDENTIALS_JSON) {
-    try {
-      serviceAccount = JSON.parse(process.env.FIREBASE_ADMIN_CREDENTIALS_JSON);
-    } catch {
-      throw new Error(
-        "FIREBASE_ADMIN_CREDENTIALS_JSON is not valid JSON. Paste the whole service-account file content as the value.",
-      );
+  const json = process.env.FIREBASE_ADMIN_CREDENTIALS_JSON;
+  const credentials = process.env.FIREBASE_ADMIN_CREDENTIALS;
+  if (json) {
+    serviceAccount = parseServiceAccount(json, "FIREBASE_ADMIN_CREDENTIALS_JSON");
+  } else if (credentials && credentials.trim().startsWith("{")) {
+    // The JSON itself was pasted into FIREBASE_ADMIN_CREDENTIALS: accept it.
+    serviceAccount = parseServiceAccount(credentials, "FIREBASE_ADMIN_CREDENTIALS");
+  } else if (credentials) {
+    const fullPath = path.resolve(process.cwd(), credentials);
+    if (!fs.existsSync(fullPath)) {
+      throw new Error("FIREBASE_ADMIN_CREDENTIALS points to a file that doesn't exist. Set FIREBASE_ADMIN_CREDENTIALS_JSON instead.");
     }
-    // Some dashboards turn the key's "\n" into real line breaks or keep them escaped twice.
-    if (typeof serviceAccount.private_key === "string") {
-      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
-    }
+    serviceAccount = parseServiceAccount(fs.readFileSync(fullPath, "utf-8"), "The FIREBASE_ADMIN_CREDENTIALS file");
   } else {
-    const credPath = process.env.FIREBASE_ADMIN_CREDENTIALS;
-    if (!credPath) {
-      throw new Error("FIREBASE_ADMIN_CREDENTIALS is not set");
-    }
-    const fullPath = path.resolve(process.cwd(), credPath);
-    const raw = fs.readFileSync(fullPath, "utf-8");
-    serviceAccount = JSON.parse(raw);
+    throw new Error("FIREBASE_ADMIN_CREDENTIALS_JSON is not set");
   }
 
   app = initializeApp({
