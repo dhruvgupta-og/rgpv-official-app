@@ -23,6 +23,7 @@ const COLLECTIONS = [
   "papers",
   "videos",
   "pyqAnalytics",
+  "pyqPaperExtracts",
   "events",
   "eventRegistrations",
   "notifications",

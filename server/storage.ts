@@ -360,6 +360,20 @@ export const storage = {
   },
 
   // ---- PYQ ANALYTICS ----
+  // Questions the analyzer read from one paper, kept so the analysis can be built
+  // across several requests and a new paper only needs that paper to be read.
+  async getPaperExtract(subjectId: string, paperId: string) {
+    const doc = await db.collection("pyqPaperExtracts").doc(`${subjectId}__${paperId}`).get();
+    return toDoc(doc);
+  },
+
+  async savePaperExtract(subjectId: string, paperId: string, data: any) {
+    await db
+      .collection("pyqPaperExtracts")
+      .doc(`${subjectId}__${paperId}`)
+      .set({ ...data, subjectId, paperId, updatedAt: now() });
+  },
+
   async getAnalytics(subjectId: string) {
     const doc = await db.collection("pyqAnalytics").doc(subjectId).get();
     return toDoc(doc);

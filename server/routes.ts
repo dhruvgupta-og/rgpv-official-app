@@ -418,6 +418,7 @@ const analyticsGenerationLocks = new Map<string, Promise<any>>();
 
 type AnalyticsGenerationResult = {
   analytics: any | null;
+  progress?: { done: number; total: number };
   status:
     | "ready"
     | "missing_api_key"
@@ -426,7 +427,8 @@ type AnalyticsGenerationResult = {
     | "missing_papers"
     | "pdf_fetch_failed"
     | "generation_failed"
-    | "not_generated";
+    | "not_generated"
+    | "in_progress";
   reason?: string;
 };
 
@@ -667,6 +669,74 @@ async function runAnalyzerModel(call: AnalyzerCall): Promise<AnalyzerResult> {
   throw new Error(errors.join(" ") || "No AI key is configured on the server.");
 }
 
+// Papers read at the same time (Gemini's free tier allows only a few requests a minute),
+// and the time a request must have left to start reading a paper / to build the summary.
+const PYQ_PAPER_CONCURRENCY = Math.max(1, Number(process.env.PYQ_PAPER_CONCURRENCY || 3));
+const PYQ_PAPER_MIN_MS = 15000;
+const PYQ_SUMMARY_MIN_MS = 25000;
+
+class PdfUnavailableError extends Error {}
+
+const PAPER_EXTRACT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    questions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          number: { type: "string" },
+          unit: { type: "string" },
+          topic: { type: "string" },
+          text: { type: "string" },
+        },
+        required: ["number", "unit", "topic", "text"],
+      },
+    },
+  },
+  required: ["questions"],
+};
+
+async function extractPaperQuestions(
+  req: Request,
+  subject: any,
+  paper: any,
+  label: string,
+  syllabusText: string,
+  deadline: number,
+) {
+  let pdf: Awaited<ReturnType<typeof fetchPdfInput>>;
+  try {
+    pdf = await fetchPdfInput(req, paper.pdfPath, `${subject.code || "paper"}-${label}.pdf`.replace(/\s+/g, "-"));
+  } catch (error: any) {
+    throw new PdfUnavailableError(error?.message || "PDF could not be downloaded");
+  }
+  if (!pdf || pdf.size > PYQ_MAX_TOTAL_BYTES) throw new PdfUnavailableError("PDF missing or too large");
+
+  const result = await runAnalyzerModel({
+    system:
+      "You read one scanned RGPV question paper. List every question and sub-question (e.g. 1a, 1b, 2a). " +
+      "For each give: number; unit (\"Unit N\" using the syllabus, or the question number when the syllabus does not settle it, since RGPV papers usually have one question per unit); " +
+      "topic (a short syllabus topic name); text (the question, shortened to at most 25 words, formulas in plain text). " +
+      "Ignore instructions, marks and headers. Do not invent questions.",
+    userText: `Subject: ${subject.code} - ${subject.name}\nPaper: ${label}\n\nSyllabus:\n${syllabusText}`,
+    pdfs: [{ ...pdf, label }],
+    schema: PAPER_EXTRACT_SCHEMA,
+    deadline,
+  });
+  const questions = (Array.isArray(result.parsed?.questions) ? result.parsed.questions : [])
+    .map((q: any) => ({
+      number: String(q.number || "").trim(),
+      unit: String(q.unit || "").trim(),
+      topic: String(q.topic || "").trim(),
+      text: String(q.text || "").trim(),
+    }))
+    .filter((q: any) => q.text);
+  return { pdfPath: paper.pdfPath, label, questions, model: result.model };
+}
+
 async function generateAnalyticsWithAI(req: Request, subjectId: string) {
   const deadline = Date.now() + ANALYZER_TIME_BUDGET_MS;
   if (!hasAnalyzerKey()) {
@@ -707,38 +777,104 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
   const syllabusText = syllabus.length
     ? buildSyllabusText(syllabus as any[])
     : "Not available. Infer the units from the papers: RGPV papers usually have one question per unit (Q1 = Unit 1 ... Q5 = Unit 5). Name each unit as \"Unit N: <main theme>\".";
-  type PdfInput = { filename: string; size: number; file_data: string; label: string };
-  const fetched = await Promise.all(
-    pdfPapers.map(async (paper: any, index: number) => {
-      try {
-        const input = await fetchPdfInput(
-          req,
-          paper.pdfPath,
-          `${subject.code || subjectId}-${paper.month || "paper"}-${paper.year || index + 1}.pdf`.replace(/\s+/g, "-"),
-        );
-        return input ? { ...input, label: paperLabel(paper) || `Paper ${index + 1}` } : null;
-      } catch {
-        // One broken link should not stop the analysis of the other papers.
-        return null;
-      }
+  // Stage 1: read each paper on its own (one short AI call per paper, a few at a time) and
+  // save its questions. Reading many scanned PDFs in one call took longer than Vercel allows,
+  // so whatever is not done in this request is picked up by the next one.
+  const extracts = new Map<string, any>();
+  const failedAttempts = new Map<string, number>();
+  await Promise.all(
+    pdfPapers.map(async (paper: any) => {
+      const saved = await storage.getPaperExtract(subjectId, String(paper.id));
+      if (!saved || saved.pdfPath !== paper.pdfPath) return;
+      if (saved.skipped || Array.isArray(saved.questions)) extracts.set(String(paper.id), saved);
+      else failedAttempts.set(String(paper.id), Number(saved.failedAttempts || 0));
     }),
   );
-  const pdfInputs: PdfInput[] = [];
-  let totalBytes = 0;
-  for (const input of fetched) {
-    if (!input) continue;
-    if (totalBytes + input.size > PYQ_MAX_TOTAL_BYTES) break;
-    totalBytes += input.size;
-    pdfInputs.push(input);
+  const pending = pdfPapers.filter((paper: any) => !extracts.has(String(paper.id)));
+  const doneBefore = pdfPapers.length - pending.length;
+  const extractErrors: string[] = [];
+  const queue = [...pending];
+  const worker = async () => {
+    while (queue.length && deadline - Date.now() > PYQ_PAPER_MIN_MS) {
+      const paper: any = queue.shift();
+      const label = paperLabel(paper) || "Paper";
+      try {
+        const extract = await extractPaperQuestions(req, subject, paper, label, syllabusText, deadline);
+        await storage.savePaperExtract(subjectId, String(paper.id), extract);
+        extracts.set(String(paper.id), extract);
+      } catch (error: any) {
+        if (error instanceof PdfUnavailableError) {
+          // A broken link is skipped for good instead of blocking every later request.
+          const skipped = { pdfPath: paper.pdfPath, label, questions: [], skipped: true };
+          await storage.savePaperExtract(subjectId, String(paper.id), skipped);
+          extracts.set(String(paper.id), skipped);
+        } else {
+          extractErrors.push(error?.message || "AI error");
+          // A paper the AI fails on three times is left out so it can't block the analysis.
+          // Busy / rate-limited / out-of-time errors say nothing about the paper, so they don't count.
+          const transient = /busy|too long|limit/i.test(String(error?.message || ""));
+          const attempts = (failedAttempts.get(String(paper.id)) || 0) + (transient ? 0 : 1);
+          const record =
+            attempts >= 3
+              ? { pdfPath: paper.pdfPath, label, questions: [], skipped: true, failedAttempts: attempts }
+              : { pdfPath: paper.pdfPath, label, failedAttempts: attempts };
+          await storage.savePaperExtract(subjectId, String(paper.id), record).catch(() => {});
+          if (record.skipped) extracts.set(String(paper.id), record);
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PYQ_PAPER_CONCURRENCY }, worker));
+
+  const done = pdfPapers.filter((paper: any) => extracts.has(String(paper.id))).length;
+  const progress = { done, total: pdfPapers.length };
+  if (done < pdfPapers.length) {
+    // Keep going on the next request while papers are being read; stop with the AI's error
+    // only when this request read nothing at all because every attempt failed.
+    if (done > doneBefore || !extractErrors.length) {
+      return {
+        analytics: null,
+        status: "in_progress",
+        progress,
+        reason: `Reading question papers: ${done} of ${pdfPapers.length} done.`,
+      } satisfies AnalyticsGenerationResult;
+    }
+    return {
+      analytics: null,
+      status: "generation_failed",
+      progress,
+      reason: extractErrors[0],
+    } satisfies AnalyticsGenerationResult;
+  }
+  // Stage 2 needs one more AI call; if this request is nearly out of time, the next one does it.
+  if (deadline - Date.now() < PYQ_SUMMARY_MIN_MS) {
+    return {
+      analytics: null,
+      status: "in_progress",
+      progress,
+      reason: "All papers read. Building the topic list…",
+    } satisfies AnalyticsGenerationResult;
   }
 
-  if (!pdfInputs.length) {
+  const readPapers = pdfPapers
+    .map((paper: any) => extracts.get(String(paper.id)))
+    .filter((extract: any) => extract && !extract.skipped && Array.isArray(extract.questions) && extract.questions.length);
+  if (!readPapers.length) {
     return {
       analytics: null,
       status: "pdf_fetch_failed",
-      reason: "Uploaded PDFs could not be prepared for analysis.",
+      reason: "None of the uploaded PDFs could be read.",
     } satisfies AnalyticsGenerationResult;
   }
+  const questionsText = readPapers
+    .map(
+      (extract: any) =>
+        `### Paper: ${extract.label}\n` +
+        extract.questions
+          .map((q: any) => `${q.number || "-"} [${q.unit || "?"}] ${q.topic ? `(${q.topic}) ` : ""}${q.text}`)
+          .join("\n"),
+    )
+    .join("\n\n");
 
   const schema = {
     type: "object",
@@ -792,7 +928,7 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
   };
 
   const system =
-    "You analyze RGPV previous year question papers (PYQs) for one subject. Read EVERY attached paper. " +
+    "You analyze RGPV previous year question papers (PYQs) for one subject. The questions of every paper are given below as text, grouped by paper. " +
     "Map each question to a syllabus unit, estimate unit weightage percentages, list repeated questions and produce a year-wise trend per unit. " +
     "Then build importantTopics: the topics students must prepare, ranked by how many papers asked about them (timesAsked = number of papers containing a question on that topic; years = the paper labels it appeared in). " +
     "Return 10 to 25 topics, most asked first. priority is high when the topic was asked in at least half of the papers, medium when asked in two or more papers, low otherwise. " +
@@ -800,11 +936,11 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     "Return only grounded results from the provided inputs. If something is unclear, stay conservative and do not invent details.";
   const userText =
     `Subject: ${subject.code} - ${subject.name}\nBranch: ${subject.branchId}\nSemester: ${subject.semester}\n\nSyllabus:\n${syllabusText}\n\n` +
-    `${pdfInputs.length} question papers are attached, in this order: ${pdfInputs.map((pdf) => pdf.label).join("; ")}.`;
+    `Questions from ${readPapers.length} papers (format: number [unit] (topic) question):\n\n${questionsText}`;
 
   let result: { parsed: any; provider: string; model: string };
   try {
-    result = await runAnalyzerModel({ system, userText, pdfs: pdfInputs, schema, deadline });
+    result = await runAnalyzerModel({ system, userText, pdfs: [], schema, deadline });
   } catch (error: any) {
     return {
       analytics: null,
@@ -852,9 +988,9 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     generatedBy: result.provider,
     model: result.model,
     analyzerVersion: PYQ_ANALYZER_VERSION,
-    sourcePaperCount: pdfInputs.length,
+    sourcePaperCount: readPapers.length,
     usedSyllabus: syllabus.length > 0,
-    sourcePapers: pdfInputs.map((pdf) => pdf.label),
+    sourcePapers: readPapers.map((extract: any) => extract.label),
     totalPaperCount: papers.filter((paper: any) => !!paper.pdfPath).length,
     paperSignature: buildPaperSignature(papers),
   };
@@ -876,7 +1012,8 @@ async function isAnalyticsStale(subjectId: string, existing: any) {
   if (buildPaperSignature(papers) !== String(existing.paperSignature || "")) return true;
   // Built from PYQs alone, and a syllabus has been added since: redo it against the syllabus.
   if (existing.usedSyllabus === false) {
-    const syllabus = await storage.getSyllabusUnits(subjectId);
+    const subject = await storage.getSubject(subjectId);
+    const syllabus = subject ? await getSubjectSyllabus(subject) : [];
     if (syllabus.length) return true;
   }
   return false;
