@@ -396,6 +396,12 @@ function normalizeBranchId(raw?: string) {
 }
 
 const PYQ_ANALYZER_MODEL = process.env.OPENAI_PYQ_MODEL || "gpt-4o-mini";
+// Bump when the analyzer output shape changes, so cached analyses are rebuilt.
+const PYQ_ANALYZER_VERSION = 2;
+// How many PYQ PDFs to send in one analysis, and their combined size limit
+// (OpenAI accepts up to ~32 MB of files per request).
+const PYQ_MAX_PAPERS = Math.max(1, Number(process.env.PYQ_MAX_PAPERS || 20));
+const PYQ_MAX_TOTAL_BYTES = 28 * 1024 * 1024;
 const analyticsGenerationLocks = new Map<string, Promise<any>>();
 
 type AnalyticsGenerationResult = {
@@ -446,8 +452,33 @@ async function fetchPdfInput(req: Request, pdfPath: string, fallbackName: string
   const buffer = Buffer.from(await response.arrayBuffer());
   return {
     filename: fallbackName,
+    size: buffer.length,
     file_data: `data:application/pdf;base64,${buffer.toString("base64")}`,
   };
+}
+
+function paperSortKey(paper: any) {
+  const year = Number(String(paper.year || "").match(/\d{4}/)?.[0] || 0);
+  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const monthIndex = months.indexOf(String(paper.month || "").trim().slice(0, 3).toLowerCase());
+  return year * 100 + (monthIndex >= 0 ? monthIndex + 1 : 0);
+}
+
+// Identifies the set of PYQs an analysis was built from, so a new or removed
+// paper triggers a fresh analysis.
+function buildPaperSignature(papers: any[]) {
+  return papers
+    .filter((paper) => !!paper.pdfPath)
+    .map((paper) => `${paper.id ?? ""}:${paper.pdfPath}`)
+    .sort()
+    .join("|");
+}
+
+function paperLabel(paper: any) {
+  return [paper.month, paper.year, paper.examType && paper.examType !== "Main" ? `(${paper.examType})` : ""]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
 }
 
 async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
@@ -470,7 +501,11 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
 
   const syllabus = await storage.getSyllabusUnits(subjectId);
   const papers = await storage.getPapers(subjectId);
-  const pdfPapers = papers.filter((paper: any) => !!paper.pdfPath).slice(-4).reverse();
+  // Every uploaded PYQ for the subject, newest first (capped to what fits in one request).
+  const pdfPapers = papers
+    .filter((paper: any) => !!paper.pdfPath)
+    .sort((a: any, b: any) => paperSortKey(b) - paperSortKey(a))
+    .slice(0, PYQ_MAX_PAPERS);
 
   if (!syllabus.length) {
     return {
@@ -489,25 +524,29 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
   }
 
   const syllabusText = buildSyllabusText(syllabus as any[]);
-  let pdfInputs: Array<{ filename: string; file_data: string }> = [];
-  try {
-    pdfInputs = (
-      await Promise.all(
-        pdfPapers.map((paper: any, index: number) =>
-          fetchPdfInput(
-            req,
-            paper.pdfPath,
-            `${subject.code || subjectId}-${paper.month || "paper"}-${paper.year || index + 1}.pdf`,
-          ),
-        ),
-      )
-    ).filter(Boolean) as Array<{ filename: string; file_data: string }>;
-  } catch (error: any) {
-    return {
-      analytics: null,
-      status: "pdf_fetch_failed",
-      reason: error?.message || "Uploaded PDFs could not be fetched for analysis.",
-    } satisfies AnalyticsGenerationResult;
+  type PdfInput = { filename: string; size: number; file_data: string; label: string };
+  const fetched = await Promise.all(
+    pdfPapers.map(async (paper: any, index: number) => {
+      try {
+        const input = await fetchPdfInput(
+          req,
+          paper.pdfPath,
+          `${subject.code || subjectId}-${paper.month || "paper"}-${paper.year || index + 1}.pdf`.replace(/\s+/g, "-"),
+        );
+        return input ? { ...input, label: paperLabel(paper) || `Paper ${index + 1}` } : null;
+      } catch {
+        // One broken link should not stop the analysis of the other papers.
+        return null;
+      }
+    }),
+  );
+  const pdfInputs: PdfInput[] = [];
+  let totalBytes = 0;
+  for (const input of fetched) {
+    if (!input) continue;
+    if (totalBytes + input.size > PYQ_MAX_TOTAL_BYTES) break;
+    totalBytes += input.size;
+    pdfInputs.push(input);
   }
 
   if (!pdfInputs.length) {
@@ -523,6 +562,22 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
     additionalProperties: false,
     properties: {
       summary: { type: "string" },
+      importantTopics: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            topic: { type: "string" },
+            unit: { type: "string" },
+            timesAsked: { type: "number" },
+            years: { type: "array", items: { type: "string" } },
+            priority: { type: "string", enum: ["high", "medium", "low"] },
+            sampleQuestion: { type: "string" },
+          },
+          required: ["topic", "unit", "timesAsked", "years", "priority", "sampleQuestion"],
+        },
+      },
       units: {
         type: "array",
         items: {
@@ -550,7 +605,7 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
         },
       },
     },
-    required: ["summary", "units"],
+    required: ["summary", "importantTopics", "units"],
   };
 
   const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
@@ -568,7 +623,12 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
             {
               type: "input_text",
               text:
-                "Analyze the provided syllabus and previous year question papers. Return only grounded results from the provided inputs. Map insights to syllabus units, estimate weightage percentages, list repeated questions, and produce a year-wise trend. If something is unclear, stay conservative and do not invent details.",
+                "You analyze RGPV previous year question papers (PYQs) for one subject. Read EVERY attached paper. " +
+                "Map each question to a syllabus unit, estimate unit weightage percentages, list repeated questions and produce a year-wise trend per unit. " +
+                "Then build importantTopics: the topics students must prepare, ranked by how many papers asked about them (timesAsked = number of papers containing a question on that topic; years = the paper labels it appeared in). " +
+                "Return 10 to 25 topics, most asked first. priority is high when the topic was asked in at least half of the papers, medium when asked in two or more papers, low otherwise. " +
+                "sampleQuestion is one short question as it was asked. Use syllabus topic names where possible. " +
+                "Return only grounded results from the provided inputs. If something is unclear, stay conservative and do not invent details.",
             },
           ],
         },
@@ -577,7 +637,9 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
           content: [
             {
               type: "input_text",
-              text: `Subject: ${subject.code} - ${subject.name}\nBranch: ${subject.branchId}\nSemester: ${subject.semester}\n\nSyllabus:\n${syllabusText}`,
+              text:
+                `Subject: ${subject.code} - ${subject.name}\nBranch: ${subject.branchId}\nSemester: ${subject.semester}\n\nSyllabus:\n${syllabusText}\n\n` +
+                `${pdfInputs.length} question papers are attached, in this order: ${pdfInputs.map((pdf) => pdf.label).join("; ")}.`,
             },
             ...pdfInputs.map((pdf) => ({
               type: "input_file",
@@ -607,7 +669,15 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
   }
 
   const payload = await openAiResponse.json();
-  const parsed = JSON.parse(payload.output_text || "{}");
+  const outputText =
+    payload.output_text ||
+    (Array.isArray(payload.output)
+      ? payload.output
+          .flatMap((item: any) => (Array.isArray(item?.content) ? item.content : []))
+          .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+          .join("")
+      : "");
+  const parsed = JSON.parse(outputText || "{}");
   if (!Array.isArray(parsed.units) || !parsed.units.length) {
     return {
       analytics: null,
@@ -616,8 +686,22 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
     } satisfies AnalyticsGenerationResult;
   }
 
+  const priorities = ["high", "medium", "low"];
+  const importantTopics = (Array.isArray(parsed.importantTopics) ? parsed.importantTopics : [])
+    .map((entry: any) => ({
+      topic: String(entry.topic || "").trim(),
+      unit: String(entry.unit || "").trim(),
+      timesAsked: Math.max(0, Math.round(Number(entry.timesAsked || 0))),
+      years: Array.isArray(entry.years) ? entry.years.map((y: any) => String(y).trim()).filter(Boolean) : [],
+      priority: priorities.includes(entry.priority) ? entry.priority : "low",
+      sampleQuestion: String(entry.sampleQuestion || "").trim(),
+    }))
+    .filter((entry: any) => entry.topic)
+    .sort((a: any, b: any) => b.timesAsked - a.timesAsked);
+
   const normalized = {
     summary: String(parsed.summary || "").trim(),
+    importantTopics,
     units: parsed.units.map((unit: any) => ({
       unit: String(unit.unit || "").trim(),
       percentage: Number(unit.percentage || 0),
@@ -631,7 +715,11 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
         : [],
     })),
     generatedBy: "openai",
+    analyzerVersion: PYQ_ANALYZER_VERSION,
     sourcePaperCount: pdfInputs.length,
+    sourcePapers: pdfInputs.map((pdf) => pdf.label),
+    totalPaperCount: papers.filter((paper: any) => !!paper.pdfPath).length,
+    paperSignature: buildPaperSignature(papers),
   };
 
   const saved = await storage.upsertAnalytics(subjectId, normalized);
@@ -641,9 +729,20 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
   } satisfies AnalyticsGenerationResult;
 }
 
+// A cached AI analysis is stale when it predates important topics or when the
+// subject's PYQs changed since it was built. Analyses saved by an admin by hand
+// (generatedBy other than "openai") are never replaced automatically.
+async function isAnalyticsStale(subjectId: string, existing: any) {
+  if (!existing || existing.generatedBy !== "openai") return false;
+  if (Number(existing.analyzerVersion || 1) < PYQ_ANALYZER_VERSION) return true;
+  const papers = await storage.getPapers(subjectId);
+  return buildPaperSignature(papers) !== String(existing.paperSignature || "");
+}
+
 async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGenerate: boolean) {
   const existing = await storage.getAnalytics(subjectId);
-  if (existing || !shouldGenerate) {
+  const stale = shouldGenerate && !!process.env.OPENAI_API_KEY && (await isAnalyticsStale(subjectId, existing));
+  if ((existing && !stale) || !shouldGenerate) {
     return existing
       ? ({ analytics: existing, status: "ready" } satisfies AnalyticsGenerationResult)
       : ({ analytics: null, status: "not_generated" } satisfies AnalyticsGenerationResult);
@@ -659,6 +758,10 @@ async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGen
       status: "generation_failed",
       reason: error?.message || "Analyzer generation failed.",
     }))
+    // If a refresh fails, keep showing the older analysis instead of nothing.
+    .then((result: any) =>
+      result?.analytics || !existing ? result : ({ analytics: existing, status: "ready" } satisfies AnalyticsGenerationResult),
+    )
     .finally(() => {
       analyticsGenerationLocks.delete(subjectId);
     });

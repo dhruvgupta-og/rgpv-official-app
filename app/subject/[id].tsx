@@ -258,7 +258,10 @@ export default function SubjectScreen() {
     enabled: !!id && activeTab === "analyzer",
   });
   const analytics = analyticsResult?.analytics || null;
-  const [expandedUnitIndex, setExpandedUnitIndex] = useState<number | null>(0);
+  const [expandedUnitIndex, setExpandedUnitIndex] = useState<number | null>(null);
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const importantTopics = analytics?.importantTopics || [];
+  const visibleTopics = showAllTopics ? importantTopics : importantTopics.slice(0, 10);
 
   const { data: branch } = useQuery<Branch>({
     queryKey: ["/api/branches", subject?.branchId],
@@ -512,14 +515,65 @@ export default function SubjectScreen() {
                 <Text style={styles.emptyTitle}>Preparing analyzer</Text>
                 <Text style={styles.emptySubtext}>Reading syllabus and uploaded PYQ PDFs with AI. This can take a little time.</Text>
               </View>
-            ) : analytics && (analytics.units || []).length > 0 ? (
+            ) : analytics && ((analytics.units || []).length > 0 || importantTopics.length > 0) ? (
               <>
+                {importantTopics.length ? (
+                  <View style={styles.analyticsCard}>
+                    <View style={styles.unitHeaderRow}>
+                      <Text style={styles.analyticsTitle}>Important Topics</Text>
+                      <Feather name="star" size={16} color={colors.primary} />
+                    </View>
+                    <Text style={styles.unitWeightage}>
+                      {`Ranked by how often they were asked in ${analytics.sourcePaperCount || "all"} PYQ${analytics.sourcePaperCount === 1 ? "" : "s"}`}
+                      {analytics.totalPaperCount && analytics.sourcePaperCount && analytics.totalPaperCount > analytics.sourcePaperCount
+                        ? ` (latest ${analytics.sourcePaperCount} of ${analytics.totalPaperCount})`
+                        : ""}
+                    </Text>
+                    {visibleTopics.map((t, idx) => {
+                      const tone =
+                        t.priority === "high" ? colors.danger : t.priority === "medium" ? colors.warning : colors.textMuted;
+                      return (
+                        <View key={`${t.topic}-${idx}`} style={styles.topicRankRow}>
+                          <Text style={styles.topicRankNumber}>{idx + 1}</Text>
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <Text style={styles.topicRankTitle}>{t.topic}</Text>
+                            <View style={styles.topicMetaRow}>
+                              {t.priority ? (
+                                <View style={[styles.priorityChip, { backgroundColor: tone + "1A", borderColor: tone + "55" }]}>
+                                  <Text style={[styles.priorityChipText, { color: tone }]}>
+                                    {t.priority === "high" ? "Must do" : t.priority === "medium" ? "Important" : "Good to know"}
+                                  </Text>
+                                </View>
+                              ) : null}
+                              {t.unit ? <Text style={styles.analyticsEmpty}>{t.unit}</Text> : null}
+                            </View>
+                            <Text style={styles.analyticsEmpty}>
+                              {`Asked ${t.timesAsked || 0} time${t.timesAsked === 1 ? "" : "s"}`}
+                              {(t.years || []).length ? ` · ${t.years!.join(", ")}` : ""}
+                            </Text>
+                            {t.sampleQuestion ? (
+                              <Text style={styles.analyticsBullet}>{`“${t.sampleQuestion}”`}</Text>
+                            ) : null}
+                          </View>
+                        </View>
+                      );
+                    })}
+                    {importantTopics.length > 10 ? (
+                      <Pressable onPress={() => setShowAllTopics(!showAllTopics)}>
+                        <Text style={styles.analyticsValue}>
+                          {showAllTopics ? "Show fewer" : `Show all ${importantTopics.length} topics`}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
                 {(analytics as any).summary ? (
                   <View style={styles.analyticsCard}>
                     <Text style={styles.analyticsTitle}>AI Summary</Text>
                     <Text style={styles.analyticsBullet}>{(analytics as any).summary}</Text>
                   </View>
                 ) : null}
+                {(analytics.units || []).length ? <Text style={styles.sectionLabel}>Unit-wise analysis</Text> : null}
                 {analytics.units!.map((u, i) => {
                   const expanded = expandedUnitIndex === i;
                   return (
@@ -578,6 +632,7 @@ export default function SubjectScreen() {
               <View style={styles.emptyPapers}>
                 <Feather name="bar-chart-2" size={40} color={colors.textMuted} />
                 <Text style={styles.emptyTitle}>No analysis available</Text>
+                {analyticsResult?.reason ? <Text style={styles.emptySubtext}>{analyticsResult.reason}</Text> : null}
               </View>
             )}
           </View>
@@ -897,6 +952,38 @@ const baseStyles = {
     fontSize: 13,
     lineHeight: 18,
   },
+  topicRankRow: {
+    flexDirection: "row" as const,
+    gap: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  topicRankNumber: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+    width: 22,
+    textAlign: "center" as const,
+  },
+  topicRankTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+  },
+  topicMetaRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    flexWrap: "wrap" as const,
+    gap: 8,
+  },
+  priorityChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  priorityChipText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+  },
 };
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
@@ -949,5 +1036,11 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     unitWeightage: { ...baseStyles.unitWeightage, color: colors.textMuted },
     unitDetails: { ...baseStyles.unitDetails },
     sectionLabel: { ...baseStyles.sectionLabel, color: colors.text },
+    topicRankRow: { ...baseStyles.topicRankRow, borderTopColor: colors.cardBorder },
+    topicRankNumber: { ...baseStyles.topicRankNumber, color: colors.primary },
+    topicRankTitle: { ...baseStyles.topicRankTitle, color: colors.text },
+    topicMetaRow: { ...baseStyles.topicMetaRow },
+    priorityChip: { ...baseStyles.priorityChip },
+    priorityChipText: { ...baseStyles.priorityChipText },
   });
 }
