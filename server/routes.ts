@@ -396,6 +396,15 @@ function normalizeBranchId(raw?: string) {
 }
 
 const PYQ_ANALYZER_MODEL = process.env.OPENAI_PYQ_MODEL || "gpt-4o-mini";
+// Google Gemini (free key from aistudio.google.com) is used first when GEMINI_API_KEY is set;
+// OpenAI is the fallback when OPENAI_API_KEY is set.
+const GEMINI_PYQ_MODELS = Array.from(
+  new Set([process.env.GEMINI_PYQ_MODEL || "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]),
+);
+
+function hasAnalyzerKey() {
+  return !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+}
 // Bump when the analyzer output shape changes, so cached analyses are rebuilt.
 const PYQ_ANALYZER_VERSION = 2;
 // How many PYQ PDFs to send in one analysis, and their combined size limit
@@ -481,12 +490,141 @@ function paperLabel(paper: any) {
     .trim();
 }
 
-async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
-  if (!process.env.OPENAI_API_KEY) {
+type AnalyzerPdf = { filename: string; file_data: string; label: string };
+type AnalyzerCall = { system: string; userText: string; pdfs: AnalyzerPdf[]; schema: any };
+type AnalyzerResult = { parsed: any; provider: string; model: string };
+
+// Gemini's responseSchema is an OpenAPI subset: it does not accept additionalProperties.
+function toGeminiSchema(schema: any): any {
+  if (Array.isArray(schema)) return schema.map(toGeminiSchema);
+  if (!schema || typeof schema !== "object") return schema;
+  const out: any = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "additionalProperties") continue;
+    out[key] = toGeminiSchema(value);
+  }
+  return out;
+}
+
+async function callGemini({ system, userText, pdfs, schema }: AnalyzerCall): Promise<AnalyzerResult> {
+  const errors: string[] = [];
+  for (const model of GEMINI_PYQ_MODELS) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": String(process.env.GEMINI_API_KEY) },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                ...pdfs.map((pdf) => ({
+                  inline_data: { mime_type: "application/pdf", data: pdf.file_data.replace(/^data:[^,]*,/, "") },
+                })),
+                { text: userText },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+            responseSchema: toGeminiSchema(schema),
+          },
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      errors.push(`${model}: ${response.status}`);
+      console.error(`Gemini analyzer error (${model}): ${response.status} ${detail.slice(0, 300)}`);
+      // 404: model not offered; 429: free-tier limit for this model; 5xx: overloaded. Try the next model.
+      if ([404, 429, 500, 503].includes(response.status)) continue;
+      break;
+    }
+
+    const payload = await response.json();
+    const text = (payload?.candidates?.[0]?.content?.parts || [])
+      .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+      .join("");
+    if (text) return { parsed: JSON.parse(text), provider: "gemini", model };
+    errors.push(`${model}: empty response (${payload?.candidates?.[0]?.finishReason || "unknown"})`);
+  }
+  const rateLimited = errors.length > 0 && errors.every((e) => e.endsWith(": 429"));
+  throw new Error(
+    rateLimited
+      ? "The free Gemini limit is used up for now. Please try again in a few minutes."
+      : `Gemini error: ${errors.join(", ")}`,
+  );
+}
+
+async function callOpenAI({ system, userText, pdfs, schema }: AnalyzerCall): Promise<AnalyzerResult> {
+  const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: PYQ_ANALYZER_MODEL,
+      input: [
+        { role: "system", content: [{ type: "input_text", text: system }] },
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: userText },
+            ...pdfs.map((pdf) => ({ type: "input_file", filename: pdf.filename, file_data: pdf.file_data })),
+          ],
+        },
+      ],
+      text: { format: { type: "json_schema", name: "pyq_subject_analysis", strict: true, schema } },
+    }),
+  });
+
+  if (!openAiResponse.ok) {
+    throw new Error(`OpenAI error: ${openAiResponse.status}`);
+  }
+
+  const payload = await openAiResponse.json();
+  const outputText =
+    payload.output_text ||
+    (Array.isArray(payload.output)
+      ? payload.output
+          .flatMap((item: any) => (Array.isArray(item?.content) ? item.content : []))
+          .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+          .join("")
+      : "");
+  return { parsed: JSON.parse(outputText || "{}"), provider: "openai", model: PYQ_ANALYZER_MODEL };
+}
+
+// Gemini first (free), then OpenAI if its key is set.
+async function runAnalyzerModel(call: AnalyzerCall): Promise<AnalyzerResult> {
+  const errors: string[] = [];
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      return await callGemini(call);
+    } catch (error: any) {
+      errors.push(error?.message || "Gemini failed");
+    }
+  }
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      return await callOpenAI(call);
+    } catch (error: any) {
+      errors.push(error?.message || "OpenAI failed");
+    }
+  }
+  throw new Error(errors.join(" ") || "No AI key is configured on the server.");
+}
+
+async function generateAnalyticsWithAI(req: Request, subjectId: string) {
+  if (!hasAnalyzerKey()) {
     return {
       analytics: null,
       status: "missing_api_key",
-      reason: "OPENAI_API_KEY is not configured on the server.",
+      reason: "GEMINI_API_KEY is not configured on the server.",
     } satisfies AnalyticsGenerationResult;
   }
 
@@ -608,76 +746,28 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
     required: ["summary", "importantTopics", "units"],
   };
 
-  const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: PYQ_ANALYZER_MODEL,
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text:
-                "You analyze RGPV previous year question papers (PYQs) for one subject. Read EVERY attached paper. " +
-                "Map each question to a syllabus unit, estimate unit weightage percentages, list repeated questions and produce a year-wise trend per unit. " +
-                "Then build importantTopics: the topics students must prepare, ranked by how many papers asked about them (timesAsked = number of papers containing a question on that topic; years = the paper labels it appeared in). " +
-                "Return 10 to 25 topics, most asked first. priority is high when the topic was asked in at least half of the papers, medium when asked in two or more papers, low otherwise. " +
-                "sampleQuestion is one short question as it was asked. Use syllabus topic names where possible. " +
-                "Return only grounded results from the provided inputs. If something is unclear, stay conservative and do not invent details.",
-            },
-          ],
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text:
-                `Subject: ${subject.code} - ${subject.name}\nBranch: ${subject.branchId}\nSemester: ${subject.semester}\n\nSyllabus:\n${syllabusText}\n\n` +
-                `${pdfInputs.length} question papers are attached, in this order: ${pdfInputs.map((pdf) => pdf.label).join("; ")}.`,
-            },
-            ...pdfInputs.map((pdf) => ({
-              type: "input_file",
-              filename: pdf.filename,
-              file_data: pdf.file_data,
-            })),
-          ],
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "pyq_subject_analysis",
-          strict: true,
-          schema,
-        },
-      },
-    }),
-  });
+  const system =
+    "You analyze RGPV previous year question papers (PYQs) for one subject. Read EVERY attached paper. " +
+    "Map each question to a syllabus unit, estimate unit weightage percentages, list repeated questions and produce a year-wise trend per unit. " +
+    "Then build importantTopics: the topics students must prepare, ranked by how many papers asked about them (timesAsked = number of papers containing a question on that topic; years = the paper labels it appeared in). " +
+    "Return 10 to 25 topics, most asked first. priority is high when the topic was asked in at least half of the papers, medium when asked in two or more papers, low otherwise. " +
+    "sampleQuestion is one short question as it was asked. Use syllabus topic names where possible. " +
+    "Return only grounded results from the provided inputs. If something is unclear, stay conservative and do not invent details.";
+  const userText =
+    `Subject: ${subject.code} - ${subject.name}\nBranch: ${subject.branchId}\nSemester: ${subject.semester}\n\nSyllabus:\n${syllabusText}\n\n` +
+    `${pdfInputs.length} question papers are attached, in this order: ${pdfInputs.map((pdf) => pdf.label).join("; ")}.`;
 
-  if (!openAiResponse.ok) {
+  let result: { parsed: any; provider: string; model: string };
+  try {
+    result = await runAnalyzerModel({ system, userText, pdfs: pdfInputs, schema });
+  } catch (error: any) {
     return {
       analytics: null,
       status: "generation_failed",
-      reason: `OpenAI error: ${openAiResponse.status}`,
+      reason: error?.message || "Analyzer generation failed.",
     } satisfies AnalyticsGenerationResult;
   }
-
-  const payload = await openAiResponse.json();
-  const outputText =
-    payload.output_text ||
-    (Array.isArray(payload.output)
-      ? payload.output
-          .flatMap((item: any) => (Array.isArray(item?.content) ? item.content : []))
-          .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
-          .join("")
-      : "");
-  const parsed = JSON.parse(outputText || "{}");
+  const parsed = result.parsed || {};
   if (!Array.isArray(parsed.units) || !parsed.units.length) {
     return {
       analytics: null,
@@ -714,7 +804,8 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
           }))
         : [],
     })),
-    generatedBy: "openai",
+    generatedBy: result.provider,
+    model: result.model,
     analyzerVersion: PYQ_ANALYZER_VERSION,
     sourcePaperCount: pdfInputs.length,
     sourcePapers: pdfInputs.map((pdf) => pdf.label),
@@ -731,9 +822,9 @@ async function generateAnalyticsWithOpenAI(req: Request, subjectId: string) {
 
 // A cached AI analysis is stale when it predates important topics or when the
 // subject's PYQs changed since it was built. Analyses saved by an admin by hand
-// (generatedBy other than "openai") are never replaced automatically.
+// (generatedBy other than "openai"/"gemini") are never replaced automatically.
 async function isAnalyticsStale(subjectId: string, existing: any) {
-  if (!existing || existing.generatedBy !== "openai") return false;
+  if (!existing || !["openai", "gemini"].includes(existing.generatedBy)) return false;
   if (Number(existing.analyzerVersion || 1) < PYQ_ANALYZER_VERSION) return true;
   const papers = await storage.getPapers(subjectId);
   return buildPaperSignature(papers) !== String(existing.paperSignature || "");
@@ -741,7 +832,7 @@ async function isAnalyticsStale(subjectId: string, existing: any) {
 
 async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGenerate: boolean) {
   const existing = await storage.getAnalytics(subjectId);
-  const stale = shouldGenerate && !!process.env.OPENAI_API_KEY && (await isAnalyticsStale(subjectId, existing));
+  const stale = shouldGenerate && hasAnalyzerKey() && (await isAnalyticsStale(subjectId, existing));
   if ((existing && !stale) || !shouldGenerate) {
     return existing
       ? ({ analytics: existing, status: "ready" } satisfies AnalyticsGenerationResult)
@@ -752,7 +843,7 @@ async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGen
     return analyticsGenerationLocks.get(subjectId)!;
   }
 
-  const pending = generateAnalyticsWithOpenAI(req, subjectId)
+  const pending = generateAnalyticsWithAI(req, subjectId)
     .catch((error: any) => ({
       analytics: null,
       status: "generation_failed",

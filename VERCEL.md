@@ -27,7 +27,8 @@ API uses Firestore. Uploaded files stay in Firebase Storage.
    | `FIREBASE_ADMIN_CREDENTIALS_JSON` | the service-account JSON, pasted as one line |
    | `FIREBASE_STORAGE_BUCKET` | `rgpv-01.appspot.com` |
    | `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` | same as on Render |
-   | `OPENAI_API_KEY` | if PYQ analysis is used |
+   | `GEMINI_API_KEY` | PYQ Analyzer (free key from https://aistudio.google.com/apikey); optional `GEMINI_PYQ_MODEL` to pick the model |
+   | `OPENAI_API_KEY` | optional paid fallback for the PYQ Analyzer |
    | `DATA_API_URL` / `DATA_API_SECRET` | the rgpv-data Worker (CLOUDFLARE.md) |
    | `NODE_ENV` | `production` |
 
