@@ -6,6 +6,7 @@ import fs from "fs";
 import { storage } from "./storage";
 import { getAdminSession, createAdminSession, clearAdminSession, ensureBootstrapAdmin } from "./auth";
 import { getStorageBucket, verifyFirebaseIdToken } from "./firebase";
+import { getOfficialSyllabusUnits } from "./official-syllabus";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads");
 // Serverless hosts (Vercel) have a read-only filesystem; uploads go to Firebase Storage anyway.
@@ -441,6 +442,12 @@ function resolvePaperUrl(req: Request, pdfPath?: string | null) {
   return new URL(pdfPath.replace(/^\//, ""), getRequestBaseUrl(req) + "/").toString();
 }
 
+// Syllabus saved by an admin wins; otherwise fall back to the official RGPV syllabus for the subject code.
+async function getSubjectSyllabus(subject: any) {
+  const saved = await storage.getSyllabusUnits(subject.id);
+  return saved.length ? saved : getOfficialSyllabusUnits(subject);
+}
+
 function buildSyllabusText(units: any[]) {
   return units
     .sort((a, b) => Number(a.unitNumber || 0) - Number(b.unitNumber || 0))
@@ -637,7 +644,7 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     } satisfies AnalyticsGenerationResult;
   }
 
-  const syllabus = await storage.getSyllabusUnits(subjectId);
+  const syllabus = await getSubjectSyllabus(subject);
   const papers = await storage.getPapers(subjectId);
   // Every uploaded PYQ for the subject, newest first (capped to what fits in one request).
   const pdfPapers = papers
@@ -1629,7 +1636,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const subject = await storage.getSubject(req.params.id);
       if (!subject) return res.status(404).json({ error: "Not found" });
-      const syllabus = await storage.getSyllabusUnits(req.params.id);
+      const syllabus = await getSubjectSyllabus(subject);
       const papers = await storage.getPapers(req.params.id);
       const videos = await storage.getVideos(req.params.id);
       res.json({ ...subject, syllabus, papers, videos });
@@ -1693,7 +1700,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/subjects/:subjectId/syllabus", async (req: Request, res: Response) => {
     try {
       const data = await storage.getSyllabusUnits(req.params.subjectId);
-      res.json(data);
+      if (data.length) return res.json(data);
+      const subject = await storage.getSubject(String(req.params.subjectId));
+      res.json(subject ? getOfficialSyllabusUnits(subject) : []);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
