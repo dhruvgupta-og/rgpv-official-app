@@ -38,9 +38,19 @@ export interface Video {
   createdAt?: string;
 }
 
+export interface PyqImportantTopic {
+  topic: string;
+  unit?: string;
+  timesAsked?: number;
+  years?: string[];
+  priority?: "high" | "medium" | "low";
+  sampleQuestion?: string;
+}
+
 export interface PyqAnalytics {
   subjectId: string;
   summary?: string;
+  importantTopics?: PyqImportantTopic[];
   units?: {
     unit: string;
     percentage?: number;
@@ -50,6 +60,8 @@ export interface PyqAnalytics {
   }[];
   generatedBy?: string;
   sourcePaperCount?: number;
+  totalPaperCount?: number;
+  sourcePapers?: string[];
   updatedAt?: string;
   createdAt?: string;
 }
