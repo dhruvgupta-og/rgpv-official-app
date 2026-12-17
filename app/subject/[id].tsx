@@ -253,10 +253,25 @@ export default function SubjectScreen() {
     enabled: !!id,
   });
 
-  const { data: analyticsResult, isLoading: analyticsLoading } = useQuery<PyqAnalyticsResponse>({
+  const {
+    data: analyticsResult,
+    isLoading: analyticsInitialLoading,
+    isFetching: analyticsFetching,
+    error: analyticsError,
+    refetch: refetchAnalytics,
+  } = useQuery<PyqAnalyticsResponse>({
     queryKey: ["/api/subjects/" + id + "/analytics?generate=1"],
     enabled: !!id && activeTab === "analyzer",
   });
+  const analyticsLoading = analyticsInitialLoading || (analyticsFetching && !analyticsResult?.analytics);
+  // Why the tab is empty: the server's reason, or the request error (e.g. a timeout).
+  const analyticsProblem =
+    analyticsResult?.reason ||
+    (analyticsError
+      ? /^(502|503|504)\b/.test(String((analyticsError as Error).message))
+        ? "The server took too long to analyze the papers. Please try again."
+        : String((analyticsError as Error).message || "Could not load the analysis.").slice(0, 200)
+      : "");
   const analytics = analyticsResult?.analytics || null;
   const [expandedUnitIndex, setExpandedUnitIndex] = useState<number | null>(null);
   const [showAllTopics, setShowAllTopics] = useState(false);
@@ -632,7 +647,13 @@ export default function SubjectScreen() {
               <View style={styles.emptyPapers}>
                 <Feather name="bar-chart-2" size={40} color={colors.textMuted} />
                 <Text style={styles.emptyTitle}>No analysis available</Text>
-                {analyticsResult?.reason ? <Text style={styles.emptySubtext}>{analyticsResult.reason}</Text> : null}
+                {analyticsProblem ? <Text style={styles.emptySubtext}>{analyticsProblem}</Text> : null}
+                {analyticsProblem && analyticsResult?.status !== "missing_papers" ? (
+                  <Pressable onPress={() => refetchAnalytics()} style={styles.retryBtn}>
+                    <Feather name="refresh-cw" size={14} color={colors.primary} />
+                    <Text style={styles.retryBtnText}>Try again</Text>
+                  </Pressable>
+                ) : null}
               </View>
             )}
           </View>
@@ -952,6 +973,20 @@ const baseStyles = {
     fontSize: 13,
     lineHeight: 18,
   },
+  retryBtn: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  retryBtnText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+  },
   topicRankRow: {
     flexDirection: "row" as const,
     gap: 12,
@@ -1036,6 +1071,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     unitWeightage: { ...baseStyles.unitWeightage, color: colors.textMuted },
     unitDetails: { ...baseStyles.unitDetails },
     sectionLabel: { ...baseStyles.sectionLabel, color: colors.text },
+    retryBtn: { ...baseStyles.retryBtn, borderColor: colors.primary + "55", backgroundColor: colors.primary + "12" },
+    retryBtnText: { ...baseStyles.retryBtnText, color: colors.primary },
     topicRankRow: { ...baseStyles.topicRankRow, borderTopColor: colors.cardBorder },
     topicRankNumber: { ...baseStyles.topicRankNumber, color: colors.primary },
     topicRankTitle: { ...baseStyles.topicRankTitle, color: colors.text },

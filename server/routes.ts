@@ -400,8 +400,10 @@ const PYQ_ANALYZER_MODEL = process.env.OPENAI_PYQ_MODEL || "gpt-4o-mini";
 // Google Gemini (free key from aistudio.google.com) is used first when GEMINI_API_KEY is set;
 // OpenAI is the fallback when OPENAI_API_KEY is set.
 const GEMINI_PYQ_MODELS = Array.from(
-  new Set([process.env.GEMINI_PYQ_MODEL || "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]),
+  new Set([process.env.GEMINI_PYQ_MODEL || "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]),
 );
+// Vercel stops the function at 60 s; answer with a clear reason before that.
+const ANALYZER_TIME_BUDGET_MS = Number(process.env.PYQ_ANALYZER_BUDGET_MS || 52000);
 
 function hasAnalyzerKey() {
   return !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
@@ -498,7 +500,7 @@ function paperLabel(paper: any) {
 }
 
 type AnalyzerPdf = { filename: string; file_data: string; label: string };
-type AnalyzerCall = { system: string; userText: string; pdfs: AnalyzerPdf[]; schema: any };
+type AnalyzerCall = { system: string; userText: string; pdfs: AnalyzerPdf[]; schema: any; deadline: number };
 type AnalyzerResult = { parsed: any; provider: string; model: string };
 
 // Gemini's responseSchema is an OpenAPI subset: it does not accept additionalProperties.
@@ -513,63 +515,102 @@ function toGeminiSchema(schema: any): any {
   return out;
 }
 
-async function callGemini({ system, userText, pdfs, schema }: AnalyzerCall): Promise<AnalyzerResult> {
-  const errors: string[] = [];
-  for (const model of GEMINI_PYQ_MODELS) {
-    const response = await fetch(
+async function postGemini(model: string, body: any, deadline: number) {
+  const remaining = deadline - Date.now();
+  if (remaining < 3000) return null;
+  try {
+    return await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": String(process.env.GEMINI_API_KEY) },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                ...pdfs.map((pdf) => ({
-                  inline_data: { mime_type: "application/pdf", data: pdf.file_data.replace(/^data:[^,]*,/, "") },
-                })),
-                { text: userText },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseSchema: toGeminiSchema(schema),
-          },
-        }),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(remaining),
       },
     );
+  } catch (error: any) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") return null;
+    throw error;
+  }
+}
+
+async function callGemini({ system, userText, pdfs, schema, deadline }: AnalyzerCall): Promise<AnalyzerResult> {
+  const baseBody = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [
+      {
+        role: "user",
+        parts: [
+          ...pdfs.map((pdf) => ({
+            inline_data: { mime_type: "application/pdf", data: pdf.file_data.replace(/^data:[^,]*,/, "") },
+          })),
+          { text: userText },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: "application/json",
+      responseSchema: toGeminiSchema(schema),
+    },
+  };
+  // Low thinking keeps the answer inside Vercel's time limit.
+  const withLowThinking = {
+    ...baseBody,
+    generationConfig: { ...baseBody.generationConfig, thinkingConfig: { thinkingLevel: "low" } },
+  };
+
+  const errors: string[] = [];
+  let timedOut = false;
+  for (const model of GEMINI_PYQ_MODELS) {
+    let response = await postGemini(model, withLowThinking, deadline);
+    // A model that rejects the thinking setting gets the request without it.
+    if (response && response.status === 400) {
+      response = await postGemini(model, baseBody, deadline);
+    }
+    // 503 = model overloaded right now: one quick retry before moving on.
+    if (response && response.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      response = await postGemini(model, withLowThinking, deadline);
+    }
+    if (!response) {
+      timedOut = true;
+      break;
+    }
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       errors.push(`${model}: ${response.status}`);
       console.error(`Gemini analyzer error (${model}): ${response.status} ${detail.slice(0, 300)}`);
-      // 404: model not offered; 429: free-tier limit for this model; 5xx: overloaded. Try the next model.
-      if ([404, 429, 500, 503].includes(response.status)) continue;
-      break;
+      // A bad key won't work on any model; anything else (404 model not offered, 429 free-tier
+      // limit, 5xx overloaded, 400 unsupported option) may work on the next one.
+      if (response.status === 401 || response.status === 403) break;
+      continue;
     }
 
     const payload = await response.json();
     const text = (payload?.candidates?.[0]?.content?.parts || [])
+      .filter((part: any) => !part?.thought)
       .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
       .join("");
     if (text) return { parsed: JSON.parse(text), provider: "gemini", model };
     errors.push(`${model}: empty response (${payload?.candidates?.[0]?.finishReason || "unknown"})`);
   }
-  const rateLimited = errors.length > 0 && errors.every((e) => e.endsWith(": 429"));
+  if (timedOut) {
+    throw new Error("The AI took too long to read all the papers. Please try again in a minute.");
+  }
+  const busy = errors.length > 0 && errors.every((e) => / (429|500|503)$/.test(e));
   throw new Error(
-    rateLimited
-      ? "The free Gemini limit is used up for now. Please try again in a few minutes."
+    busy
+      ? "Google's free AI is busy or its limit is used up right now. Please try again in a few minutes."
       : `Gemini error: ${errors.join(", ")}`,
   );
 }
 
-async function callOpenAI({ system, userText, pdfs, schema }: AnalyzerCall): Promise<AnalyzerResult> {
+async function callOpenAI({ system, userText, pdfs, schema, deadline }: AnalyzerCall): Promise<AnalyzerResult> {
   const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
+    signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
@@ -616,7 +657,7 @@ async function runAnalyzerModel(call: AnalyzerCall): Promise<AnalyzerResult> {
       errors.push(error?.message || "Gemini failed");
     }
   }
-  if (process.env.OPENAI_API_KEY) {
+  if (process.env.OPENAI_API_KEY && call.deadline - Date.now() > 10000) {
     try {
       return await callOpenAI(call);
     } catch (error: any) {
@@ -627,6 +668,7 @@ async function runAnalyzerModel(call: AnalyzerCall): Promise<AnalyzerResult> {
 }
 
 async function generateAnalyticsWithAI(req: Request, subjectId: string) {
+  const deadline = Date.now() + ANALYZER_TIME_BUDGET_MS;
   if (!hasAnalyzerKey()) {
     return {
       analytics: null,
@@ -762,7 +804,7 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
 
   let result: { parsed: any; provider: string; model: string };
   try {
-    result = await runAnalyzerModel({ system, userText, pdfs: pdfInputs, schema });
+    result = await runAnalyzerModel({ system, userText, pdfs: pdfInputs, schema, deadline });
   } catch (error: any) {
     return {
       analytics: null,
