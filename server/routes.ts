@@ -645,14 +645,6 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     .sort((a: any, b: any) => paperSortKey(b) - paperSortKey(a))
     .slice(0, PYQ_MAX_PAPERS);
 
-  if (!syllabus.length) {
-    return {
-      analytics: null,
-      status: "missing_syllabus",
-      reason: "Syllabus is required before analyzer can be generated.",
-    } satisfies AnalyticsGenerationResult;
-  }
-
   if (!pdfPapers.length) {
     return {
       analytics: null,
@@ -661,7 +653,11 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     } satisfies AnalyticsGenerationResult;
   }
 
-  const syllabusText = buildSyllabusText(syllabus as any[]);
+  // Without a syllabus the model works out units and topics from the papers alone
+  // (RGPV papers usually have one question per unit).
+  const syllabusText = syllabus.length
+    ? buildSyllabusText(syllabus as any[])
+    : "Not available. Infer the units from the papers: RGPV papers usually have one question per unit (Q1 = Unit 1 ... Q5 = Unit 5). Name each unit as \"Unit N: <main theme>\".";
   type PdfInput = { filename: string; size: number; file_data: string; label: string };
   const fetched = await Promise.all(
     pdfPapers.map(async (paper: any, index: number) => {
@@ -808,6 +804,7 @@ async function generateAnalyticsWithAI(req: Request, subjectId: string) {
     model: result.model,
     analyzerVersion: PYQ_ANALYZER_VERSION,
     sourcePaperCount: pdfInputs.length,
+    usedSyllabus: syllabus.length > 0,
     sourcePapers: pdfInputs.map((pdf) => pdf.label),
     totalPaperCount: papers.filter((paper: any) => !!paper.pdfPath).length,
     paperSignature: buildPaperSignature(papers),
@@ -827,7 +824,13 @@ async function isAnalyticsStale(subjectId: string, existing: any) {
   if (!existing || !["openai", "gemini"].includes(existing.generatedBy)) return false;
   if (Number(existing.analyzerVersion || 1) < PYQ_ANALYZER_VERSION) return true;
   const papers = await storage.getPapers(subjectId);
-  return buildPaperSignature(papers) !== String(existing.paperSignature || "");
+  if (buildPaperSignature(papers) !== String(existing.paperSignature || "")) return true;
+  // Built from PYQs alone, and a syllabus has been added since: redo it against the syllabus.
+  if (existing.usedSyllabus === false) {
+    const syllabus = await storage.getSyllabusUnits(subjectId);
+    if (syllabus.length) return true;
+  }
+  return false;
 }
 
 async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGenerate: boolean) {
