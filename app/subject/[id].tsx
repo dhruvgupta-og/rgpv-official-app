@@ -262,8 +262,13 @@ export default function SubjectScreen() {
   } = useQuery<PyqAnalyticsResponse>({
     queryKey: ["/api/subjects/" + id + "/analytics?generate=1"],
     enabled: !!id && activeTab === "analyzer",
+    // The server reads a few papers per request; keep asking until the analysis is built.
+    refetchInterval: (query) => (query.state.data?.status === "in_progress" ? 1500 : false),
   });
-  const analyticsLoading = analyticsInitialLoading || (analyticsFetching && !analyticsResult?.analytics);
+  const analyticsInProgress = analyticsResult?.status === "in_progress";
+  const analyticsProgress = analyticsResult?.progress;
+  const analyticsLoading =
+    analyticsInitialLoading || analyticsInProgress || (analyticsFetching && !analyticsResult?.analytics);
   // Why the tab is empty: the server's reason, or the request error (e.g. a timeout).
   const analyticsProblem =
     analyticsResult?.reason ||
@@ -527,7 +532,13 @@ export default function SubjectScreen() {
             {analyticsLoading ? (
               <View style={styles.emptyPapers}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.emptyTitle}>Preparing analyzer</Text>
+                <Text style={styles.emptyTitle}>
+                  {analyticsProgress && analyticsProgress.total
+                    ? analyticsProgress.done < analyticsProgress.total
+                      ? `Reading papers: ${analyticsProgress.done} of ${analyticsProgress.total}`
+                      : "Finding the important topics"
+                    : "Preparing analyzer"}
+                </Text>
                 <Text style={styles.emptySubtext}>Reading syllabus and uploaded PYQ PDFs with AI. This can take a little time.</Text>
               </View>
             ) : analytics && ((analytics.units || []).length > 0 || importantTopics.length > 0) ? (

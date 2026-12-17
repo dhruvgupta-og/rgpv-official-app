@@ -68,6 +68,7 @@ export interface PyqAnalytics {
 
 export interface PyqAnalyticsResponse {
   analytics: PyqAnalytics | null;
+  progress?: { done: number; total: number };
   status?: string;
   reason?: string;
 }
