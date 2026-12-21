@@ -114,7 +114,14 @@ function PaperCard({ paper, index, subjectName }: { paper: Paper; index: number;
     }
     if (paper.pdfPath) {
       const pdfUrl = getPdfUrl();
-      router.push({ pathname: "/pdf-viewer", params: { url: encodeURIComponent(getViewerUrl(pdfUrl)) } });
+      router.push({
+        pathname: "/pdf-viewer",
+        params: {
+          url: encodeURIComponent(getViewerUrl(pdfUrl)),
+          // The website's paper page shows which paper is open; the app keeps its plain viewer.
+          ...(Platform.OS === "web" ? { title: encodeURIComponent(`${subjectName} · ${paper.month} ${paper.year}`) } : {}),
+        },
+      });
       markView();
     } else {
       Alert.alert(

@@ -45,13 +45,13 @@ function ClassicTabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
+        // The website navigates with its top bar, so it has no bottom tab bar.
+        tabBarStyle: isWeb ? { display: "none" } : {
           position: "absolute",
           backgroundColor: isIOS ? "transparent" : colors.tabBar,
           borderTopWidth: isWeb ? 1 : 0,
           borderTopColor: colors.cardBorder,
           elevation: 0,
-          ...(isWeb ? { height: 84 } : {}),
         },
         tabBarBackground: () =>
           isIOS ? (

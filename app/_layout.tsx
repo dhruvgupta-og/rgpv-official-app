@@ -28,6 +28,7 @@ import * as Updates from "expo-updates";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
 import { analytics } from "@/lib/analytics";
 import { useSegments } from "expo-router";
+import { WebHeader, WEB_CONTENT_MAX_WIDTH } from "@/components/web/WebHeader";
 
 
 WebBrowser.maybeCompleteAuthSession();
@@ -62,13 +63,14 @@ const useGoogleAuthRequest: typeof Google.useAuthRequest =
     ? (() => [null, null, async () => ({ type: "dismiss" })]) as unknown as typeof Google.useAuthRequest
     : Google.useAuthRequest;
 
-// On wide screens, keep the website at a readable width instead of stretching edge to edge.
+// The website gets a top bar (logo, Browse menus, profile) and keeps pages at a readable width.
 function WebFrame({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   if (Platform.OS !== "web") return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ flex: 1, width: "100%", maxWidth: 1080, alignSelf: "center" }}>{children}</View>
+      <WebHeader />
+      <View style={{ flex: 1, width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH, alignSelf: "center" }}>{children}</View>
     </View>
   );
 }
