@@ -8,12 +8,14 @@ import type { Branch, Subject } from "@/lib/rgpv-data";
 import {
   branchPath,
   importantQuestionsPath,
+  midSemPath,
   predictedPaperPath,
   subjectPath,
   unitNotesPath,
 } from "@shared/web-links";
 import { Breadcrumbs, PageHead, Pill, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
 import { examLabel, openPaper } from "./open-paper";
+import { useColleges } from "./WebMidSem";
 import { sortPapersNewest, useAnalytics, useBranch, useBranchSubjects, useSubjectDetail, visiblePapers, type SubjectDetail } from "./subject-data";
 
 /** The website's subject page: exam prep, papers, syllabus units with notes, and other subjects. */
@@ -29,6 +31,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
   const units = [...(subject.syllabus || [])].sort((a, b) => a.unitNumber - b.unitNumber);
   const { data: analyticsResult } = useAnalytics(subject.id);
   const topics = analyticsResult?.analytics?.importantTopics || [];
+  const { data: colleges = [] } = useColleges();
   const { data: branchSubjects = [] } = useBranchSubjects(subject.branchId);
   const siblings = branchSubjects
     .filter((x) => Number(x.semester) === Number(subject.semester) && x.id !== subject.id)
@@ -60,6 +63,14 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
       body: units.length ? `${units.length} units of quick revision notes.` : "Notes appear once the syllabus is added.",
       href: units.length ? unitNotesPath(subject, units[0].unitNumber) : undefined,
     },
+    {
+      icon: "home" as const,
+      title: "Mid sem papers",
+      body: colleges.length
+        ? `Select your college to see its mid sem papers. ${colleges.length} colleges added.`
+        : "Select your college to see its mid sem papers.",
+      href: midSemPath(subject),
+    },
   ];
 
   return (
@@ -84,6 +95,10 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           </Text>
         </View>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          <Pressable onPress={() => router.push(midSemPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, { height: 36 }, hovered && { opacity: 0.9 }]}>
+            <Feather name="file-text" size={15} color="#fff" />
+            <Text style={s.primaryBtnText}>Mid Sem papers</Text>
+          </Pressable>
           <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
             <Ionicons name={bookmarked ? "bookmark" : "bookmark-outline"} size={15} color={bookmarked ? colors.primary : colors.text} />
             <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
@@ -99,7 +114,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
             key={c.title}
             disabled={!c.href}
             onPress={() => c.href && router.push(c.href as any)}
-            style={({ hovered }: any) => [s.card, { flexBasis: 280, flexGrow: 1, padding: 18, gap: 8 }, hovered && c.href && { borderColor: colors.primary }]}
+            style={({ hovered }: any) => [s.card, { flexBasis: 240, flexGrow: 1, padding: 18, gap: 8 }, hovered && c.href && { borderColor: colors.primary }]}
           >
             <View style={s.iconBox}>
               <Feather name={c.icon} size={18} color={colors.primary} />

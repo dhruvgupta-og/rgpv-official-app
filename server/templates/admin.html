@@ -101,6 +101,17 @@
     .login-error { color: var(--danger); font-size: 12px; min-height: 16px; margin-top: 8px; }
     .sidebar-footer { margin-top: auto; padding: 12px 20px; border-top: 1px solid var(--border); }
     .sidebar-footer button { width: 100%; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 28px 20px; text-align: center; color: var(--text-muted); cursor: pointer; transition: all 0.15s; font-size: 14px; }
+    .drop-zone:hover, .drop-zone.drag { border-color: var(--primary); color: var(--primary); background: var(--primary)10; }
+    .drop-zone strong { color: var(--text); }
+    .ms-filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+    .ms-filters select, .ms-filters input, .ms-queue select, .ms-queue input { padding: 8px 10px; background: var(--bg-light); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; }
+    .ms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .ms-queue td { padding: 8px 10px; }
+    .ms-status { font-size: 12px; font-weight: 600; }
+    .ms-status.ok { color: var(--success); } .ms-status.err { color: var(--danger); } .ms-status.busy { color: var(--warning); }
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    .remember-note { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
     @media (max-width: 768px) {
       .sidebar { width: 60px; }
       .sidebar-logo h2, .sidebar-logo small, .nav-item span { display: none; }
@@ -159,6 +170,10 @@
     <div class="nav-item" onclick="showSection('quick-papers')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M12 3v18"/><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
       <span>Quick Papers</span>
+    </div>
+    <div class="nav-item" onclick="showSection('midsem')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>
+      <span>Mid Sem Papers</span>
     </div>
     <div class="nav-item" onclick="showSection('videos')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="15" height="10" rx="2"/><polygon points="23 7 16 12 23 17 23 7"/></svg>
@@ -356,6 +371,19 @@
         <div class="stat-card"><div class="stat-number" id="stat-branches">0</div><div class="stat-label">Branches</div></div>
         <div class="stat-card"><div class="stat-number" id="stat-subjects">0</div><div class="stat-label">Subjects</div></div>
         <div class="stat-card"><div class="stat-number" id="stat-papers">0</div><div class="stat-label">Question Papers</div></div>
+        <div class="stat-card"><div class="stat-number" id="stat-colleges">0</div><div class="stat-label">Colleges</div></div>
+        <div class="stat-card"><div class="stat-number" id="stat-midsem">0</div><div class="stat-label">Mid Sem Papers</div></div>
+      </div>
+      <div class="quick-actions">
+        <button class="btn btn-primary" onclick="showSection('midsem'); setTimeout(() => document.getElementById('ms-upload-card').scrollIntoView({behavior:'smooth'}), 50)">+ Upload Mid Sem Papers</button>
+        <button class="btn btn-outline" onclick="showSection('midsem'); openCollegeModal()">+ Add College</button>
+        <button class="btn btn-outline" onclick="showSection('papers'); setTimeout(() => openPaperModal(), 300)">+ Add RGPV Paper</button>
+        <button class="btn btn-outline" onclick="showSection('subjects'); setTimeout(() => openSubjectModal(), 300)">+ Add Subject</button>
+        <button class="btn btn-outline" onclick="showSection('notify')">Send Notification</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>Mid Sem Papers by College</h3><button class="btn btn-sm btn-outline" onclick="showSection('midsem')">Manage</button></div>
+        <div id="dash-midsem-colleges" style="padding:16px 20px;"><p style="color:var(--text-muted); font-size:14px;">Loading...</p></div>
       </div>
     </div>
 
@@ -452,6 +480,62 @@
           <datalist id="reassign-from-options"></datalist>
           <select id="reassign-to" style="min-width:280px;"></select>
           <button class="btn btn-danger" onclick="reassignPapers()">Move Papers</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MID SEM PAPERS -->
+    <div id="section-midsem" class="section">
+      <div class="page-header">
+        <div><h1>Mid Sem Papers</h1><p>College-wise mid sem papers shown on the website's Mid Sem page</p></div>
+        <button class="btn btn-primary" onclick="openCollegeModal()">+ Add College</button>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header"><h3>Colleges</h3><small style="color:var(--text-muted);">Hidden colleges don't show on the website</small></div>
+        <table><thead><tr><th>College</th><th>Short name</th><th>City</th><th>Papers</th><th>Status</th><th>Actions</th></tr></thead><tbody id="colleges-table"></tbody></table>
+      </div>
+
+      <div class="card" id="ms-upload-card" style="margin-bottom:20px;">
+        <div class="card-header"><h3>Upload Mid Sem Papers</h3><button class="btn btn-sm btn-outline" onclick="clearMidSemQueue()">Clear list</button></div>
+        <div style="padding:20px;">
+          <div class="ms-grid">
+            <div class="form-group" style="margin:0"><label>College *</label><select id="ms-college" onchange="rememberMidSem()"></select></div>
+            <div class="form-group" style="margin:0"><label>Branch *</label><select id="ms-branch" onchange="onMidSemBranchSem()"></select></div>
+            <div class="form-group" style="margin:0"><label>Semester *</label><select id="ms-semester" onchange="onMidSemBranchSem()"></select></div>
+            <div class="form-group" style="margin:0"><label>Subject (default) *</label><select id="ms-subject" onchange="rememberMidSem()"></select></div>
+            <div class="form-group" style="margin:0"><label>Mid Sem *</label><select id="ms-midno" onchange="rememberMidSem()"><option value="1">Mid Sem 1</option><option value="2">Mid Sem 2</option><option value="3">Mid Sem 3</option></select></div>
+            <div class="form-group" style="margin:0"><label>Year *</label><input id="ms-year" placeholder="2025" oninput="rememberMidSem()"></div>
+          </div>
+          <div class="remember-note">Your choices are remembered, so next time they are already filled in.</div>
+          <div id="ms-drop" class="drop-zone" style="margin-top:16px;" onclick="document.getElementById('ms-files').click()">
+            <strong>Drag and drop PDFs here</strong> or click to pick files<br>
+            <small>Add many at once. Each file gets its own row below, where you can change its subject or mid sem number before uploading.</small>
+          </div>
+          <input type="file" id="ms-files" accept="application/pdf" multiple style="display:none" onchange="addMidSemFiles(this.files); this.value='';">
+          <div style="display:flex; gap:10px; margin-top:12px;">
+            <input id="ms-link" placeholder="Or paste a PDF / Google Drive link and press Add" style="flex:1; padding:10px 14px; background:var(--bg-light); border:1px solid var(--border); border-radius:8px; color:var(--text);">
+            <button class="btn btn-outline" onclick="addMidSemLink()">Add link</button>
+          </div>
+          <div class="ms-queue" style="margin-top:16px; overflow-x:auto;">
+            <table><thead><tr><th>File</th><th>Subject</th><th>Mid</th><th>Year</th><th>Status</th><th></th></tr></thead><tbody id="ms-queue"></tbody></table>
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+            <button class="btn btn-primary" id="ms-upload-btn" onclick="uploadMidSemQueue()">Upload all</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Uploaded Mid Sem Papers</h3><button class="btn btn-sm btn-danger" onclick="deleteSelectedMidSem()">Delete selected</button></div>
+        <div class="ms-filters">
+          <select id="msf-college" onchange="renderMidSemTable()"></select>
+          <select id="msf-branch" onchange="renderMidSemTable()"></select>
+          <select id="msf-semester" onchange="renderMidSemTable()"></select>
+          <input id="msf-search" placeholder="Search subject or code" oninput="renderMidSemTable()" style="min-width:220px;">
+        </div>
+        <div style="overflow-x:auto;">
+          <table><thead><tr><th><input type="checkbox" id="ms-check-all" onchange="document.querySelectorAll('.ms-check').forEach(c => c.checked = this.checked)"></th><th>College</th><th>Subject</th><th>Branch / Sem</th><th>Mid</th><th>Year</th><th>Views</th><th>Actions</th></tr></thead><tbody id="midsem-table"></tbody></table>
         </div>
       </div>
     </div>
@@ -677,7 +761,7 @@
           <div class="form-group"><label>Month</label><select id="paper-month"><option>Jan</option><option>Feb</option><option>Mar</option><option>Apr</option><option>May</option><option value="Jun">Jun</option><option>Jul</option><option>Aug</option><option>Sep</option><option>Oct</option><option>Nov</option><option value="Dec" selected>Dec</option></select></div>
         </div>
         <div class="form-group"><label>Exam Type</label><select id="paper-type"><option value="Main">Main</option><option value="Mid Sem">Mid Sem</option></select></div>
-        <div class="form-group"><label>Upload PDF (max 20MB)</label><input type="file" id="paper-pdf" accept="application/pdf" style="padding:8px;"></div>
+        <div class="form-group"><label>Upload PDF (or drag a PDF onto this form)</label><input type="file" id="paper-pdf" accept="application/pdf" style="padding:8px;"></div>
         <div class="form-group"><label>Or paste PDF/Google Drive link</label><input type="text" id="paper-pdf-link" placeholder="https://drive.google.com/file/d/..."></div>
       </div>
       <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('paper-modal')">Cancel</button><button class="btn btn-primary" onclick="savePaper()">Save</button></div>
@@ -699,6 +783,41 @@
   </div>
 
   <!-- PDF PREVIEW MODAL -->
+  <div class="modal-overlay" id="college-modal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="college-modal-title">Add College</h3><button class="modal-close" onclick="closeModal('college-modal')">&times;</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="college-edit-id">
+        <div class="form-group"><label>College name *</label><input id="college-name" placeholder="Lakshmi Narain College of Technology"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Short name</label><input id="college-short" placeholder="LNCT"></div>
+          <div class="form-group"><label>City</label><input id="college-city" placeholder="Bhopal"></div>
+        </div>
+        <div class="form-group"><label>Logo image link (optional)</label><input id="college-logo" placeholder="https://..."></div>
+        <div class="form-group"><label><input type="checkbox" id="college-visible" checked style="width:auto; margin-right:6px;">Show on website</label></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('college-modal')">Cancel</button><button class="btn btn-primary" onclick="saveCollege(false)">Save</button><button class="btn btn-primary" id="college-save-next" onclick="saveCollege(true)">Save &amp; add another</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="midsem-modal">
+    <div class="modal">
+      <div class="modal-header"><h3>Edit Mid Sem Paper</h3><button class="modal-close" onclick="closeModal('midsem-modal')">&times;</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="mse-id">
+        <div class="form-group"><label>College</label><select id="mse-college"></select></div>
+        <div class="form-group"><label>Subject</label><select id="mse-subject"></select></div>
+        <div class="form-row">
+          <div class="form-group"><label>Mid Sem</label><select id="mse-midno"><option value="1">Mid Sem 1</option><option value="2">Mid Sem 2</option><option value="3">Mid Sem 3</option></select></div>
+          <div class="form-group"><label>Year</label><input id="mse-year"></div>
+        </div>
+        <div class="form-group"><label>Replace PDF (optional)</label><input type="file" id="mse-pdf" accept="application/pdf" style="padding:8px;"></div>
+        <div class="form-group"><label>Or new PDF link</label><input id="mse-link" placeholder="https://..."></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('midsem-modal')">Cancel</button><button class="btn btn-primary" onclick="saveMidSemEdit()">Save</button></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="preview-modal">
     <div class="modal" style="width: 900px; max-width: 98vw;">
       <div class="modal-header"><h3>PDF Preview</h3><button class="modal-close" onclick="closeModal('preview-modal')">&times;</button></div>
@@ -828,6 +947,7 @@
       if (name === 'papers') { populateSubjectDropdowns().then(() => loadPapers()); }
       if (name === 'quick-papers') { populateSubjectDropdowns().then(() => initQuickPapers()); }
       if (name === 'videos') { populateSubjectDropdowns().then(() => loadVideos()); }
+      if (name === 'midsem') loadMidSem();
       if (name === 'analyzer') { populateSubjectDropdowns().then(() => loadAnalytics()); }
       if (name === 'analytics') loadAnalyticsOverview();
       if (name === 'events') loadEvents();
@@ -851,6 +971,7 @@
         document.getElementById('stat-subjects').textContent = subjects.length;
         document.getElementById('stat-papers').textContent = papers.length;
         document.getElementById('seed-banner').style.display = branches.length === 0 ? 'flex' : 'none';
+        loadDashboardMidSem();
       } catch (e) { console.error(e); }
     }
 
@@ -1320,9 +1441,14 @@
       document.getElementById('paper-extra-help').textContent = paper
         ? 'Additional subject copy is available when creating a new paper.'
         : 'Create the same paper for multiple subjects across branches in one upload.';
-      document.getElementById('paper-year').value = paper ? paper.year : new Date().getFullYear().toString();
-      document.getElementById('paper-month').value = paper ? paper.month : 'Dec';
-      document.getElementById('paper-type').value = paper ? normalizeExamTypeLabel(paper.examType) : 'Main';
+      const lastPaper = paper ? {} : loadPref('paper');
+      if (!paper && lastPaper.subjectId && !document.getElementById('paper-subject-filter').value && allSubjects.some(s => s.id === lastPaper.subjectId)) {
+        document.getElementById('paper-subject').value = lastPaper.subjectId;
+        populateExtraSubjectSelect('paper-extra-subjects', lastPaper.subjectId, []);
+      }
+      document.getElementById('paper-year').value = paper ? paper.year : (lastPaper.year || new Date().getFullYear().toString());
+      document.getElementById('paper-month').value = paper ? paper.month : (lastPaper.month || 'Dec');
+      document.getElementById('paper-type').value = paper ? normalizeExamTypeLabel(paper.examType) : (lastPaper.examType || 'Main');
       document.getElementById('paper-pdf').value = '';
       document.getElementById('paper-pdf-link').value = paper?.pdfPath || '';
       openModal('paper-modal');
@@ -1345,6 +1471,7 @@
       if (pdfFile) formData.append('pdf', pdfFile);
       if (!pdfFile && pdfLink) formData.append('pdfUrl', pdfLink);
       if (!formData.get('subjectId') || !formData.get('year')) { toast('Fill all required fields', 'error'); return; }
+      savePref('paper', { subjectId: primarySubjectId, year: formData.get('year'), month: formData.get('month'), examType: formData.get('examType') });
       try {
         if (editId) {
           const res = await fetch(API + '/api/papers/' + editId, { method: 'PUT', body: formData });
@@ -2080,6 +2207,491 @@
         viewRegistrations(eventId, document.getElementById('reg-modal-title').textContent.replace('Registrations — ',''));
       } catch(e) { toast(e.message,'error'); }
     }
+
+    // ---- SAVED CHOICES (so forms remember what you picked last time) ----
+    function loadPref(key) {
+      try { return JSON.parse(localStorage.getItem('rgpv_admin_pref_' + key) || '{}') || {}; } catch { return {}; }
+    }
+    function savePref(key, value) {
+      try { localStorage.setItem('rgpv_admin_pref_' + key, JSON.stringify(value)); } catch {}
+    }
+    async function readError(res) {
+      const text = await res.text();
+      try { return JSON.parse(text).error || text; } catch { return text; }
+    }
+
+    // ---- MID SEM PAPERS ----
+    let allColleges = [], allMidSem = [], midSemQueue = [], midSemQueueSeq = 0;
+
+    function collegeShort(c) {
+      const dup = c.shortName && allColleges.filter(x => x.shortName === c.shortName).length > 1;
+      return c.shortName && !dup ? c.shortName : c.name;
+    }
+    function collegeLabel(id) {
+      const c = allColleges.find(x => x.id === id);
+      return c ? collegeShort(c) : id;
+    }
+
+    async function ensureBranchesAndSubjects() {
+      if (!allBranches.length) allBranches = await api('/api/branches');
+      if (!allSubjects.length) allSubjects = await api('/api/subjects');
+    }
+
+    async function loadDashboardMidSem() {
+      const box = document.getElementById('dash-midsem-colleges');
+      try {
+        const colleges = await api('/api/colleges?all=1');
+        allColleges = colleges;
+        const total = colleges.reduce((n, c) => n + (c.paperCount || 0), 0);
+        document.getElementById('stat-colleges').textContent = colleges.length;
+        document.getElementById('stat-midsem').textContent = total;
+        if (!colleges.length) {
+          box.innerHTML = '<p style="color:var(--text-muted); font-size:14px;">No colleges yet. Click "+ Add College" above to start.</p>';
+          return;
+        }
+        const max = Math.max(1, ...colleges.map(c => c.paperCount || 0));
+        box.innerHTML = colleges
+          .slice()
+          .sort((a, b) => (b.paperCount || 0) - (a.paperCount || 0))
+          .map(c => `<div class="analytics-bar-row">
+            <div class="analytics-bar-label" title="${escapeHtml(c.name)}">${escapeHtml(collegeShort(c))}</div>
+            <div class="analytics-bar-wrap"><div class="analytics-bar-fill" style="width:${((c.paperCount || 0) / max) * 100}%"></div></div>
+            <div class="analytics-bar-value">${c.paperCount || 0}</div>
+          </div>`).join('');
+      } catch (e) {
+        box.innerHTML = `<p style="color:var(--danger); font-size:14px;">${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    async function loadMidSem() {
+      try {
+        await ensureBranchesAndSubjects();
+        const [colleges, papers] = await Promise.all([api('/api/colleges?all=1'), api('/api/midsem')]);
+        allColleges = colleges;
+        allMidSem = papers;
+        renderColleges();
+        fillMidSemSelects();
+        renderMidSemQueue();
+        renderMidSemTable();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function renderColleges() {
+      const tbody = document.getElementById('colleges-table');
+      if (!allColleges.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No colleges yet. Click "+ Add College" to add your first one.</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = allColleges.map(c => `<tr>
+        <td style="color:var(--text); font-weight:600;">${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.shortName || '-')}</td>
+        <td>${escapeHtml(c.city || '-')}</td>
+        <td>${c.paperCount || 0}</td>
+        <td>${c.visible === false ? '<span class="badge badge-warning">Hidden</span>' : '<span class="badge badge-success">Visible</span>'}</td>
+        <td class="actions-cell">
+          <button class="btn btn-sm btn-outline" onclick="selectCollegeForUpload('${escapeHtml(c.id)}')">Upload papers</button>
+          <button class="btn btn-sm btn-outline" onclick="openCollegeModal('${escapeHtml(c.id)}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteCollege('${escapeHtml(c.id)}')">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+
+    function selectCollegeForUpload(id) {
+      document.getElementById('ms-college').value = id;
+      rememberMidSem();
+      document.getElementById('ms-upload-card').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function openCollegeModal(id) {
+      const c = id ? allColleges.find(x => x.id === id) : null;
+      document.getElementById('college-modal-title').textContent = c ? 'Edit College' : 'Add College';
+      document.getElementById('college-edit-id').value = c ? c.id : '';
+      document.getElementById('college-name').value = c?.name || '';
+      document.getElementById('college-short').value = c?.shortName || '';
+      document.getElementById('college-city').value = c?.city || '';
+      document.getElementById('college-logo').value = c?.logoUrl || '';
+      document.getElementById('college-visible').checked = c ? c.visible !== false : true;
+      document.getElementById('college-save-next').style.display = c ? 'none' : '';
+      openModal('college-modal');
+      setTimeout(() => document.getElementById('college-name').focus(), 50);
+    }
+
+    async function saveCollege(addAnother) {
+      const id = document.getElementById('college-edit-id').value;
+      const body = {
+        name: document.getElementById('college-name').value.trim(),
+        shortName: document.getElementById('college-short').value.trim(),
+        city: document.getElementById('college-city').value.trim(),
+        logoUrl: document.getElementById('college-logo').value.trim(),
+        visible: document.getElementById('college-visible').checked,
+      };
+      if (!body.name) { toast('Enter the college name', 'error'); return; }
+      try {
+        const res = await fetch(API + (id ? '/api/colleges/' + encodeURIComponent(id) : '/api/colleges'), {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(await readError(res));
+        toast(id ? 'College updated' : 'College added');
+        await loadMidSem();
+        if (addAnother) openCollegeModal(); else closeModal('college-modal');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteCollege(id) {
+      const c = allColleges.find(x => x.id === id);
+      const count = c?.paperCount || 0;
+      const msg = count
+        ? `Delete ${c?.name || id} and its ${count} mid sem paper(s)? This cannot be undone.`
+        : `Delete ${c?.name || id}?`;
+      if (!confirm(msg)) return;
+      try {
+        const res = await fetch(API + '/api/colleges/' + encodeURIComponent(id) + (count ? '?force=1' : ''), { method: 'DELETE' });
+        if (!res.ok) throw new Error(await readError(res));
+        toast('College deleted');
+        loadMidSem();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function semesterOptions(withAll) {
+      return (withAll ? '<option value="">All semesters</option>' : '') +
+        [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">Semester ${n}</option>`).join('');
+    }
+
+    function subjectsFor(branchId, semester) {
+      return allSubjects
+        .filter(s => (!branchId || s.branchId === branchId) && (!semester || Number(s.semester) === Number(semester)))
+        .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    }
+
+    function subjectOptions(list) {
+      return list.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.code)} - ${escapeHtml(s.name)}</option>`).join('');
+    }
+
+    function fillMidSemSelects() {
+      const pref = loadPref('midsem');
+      const collegeOpts = allColleges.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.city ? ' (' + escapeHtml(c.city) + ')' : ''}</option>`).join('');
+      const branchOpts = allBranches.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.shortName || b.name)}</option>`).join('');
+
+      const college = document.getElementById('ms-college');
+      const current = college.value || pref.collegeId;
+      college.innerHTML = allColleges.length ? collegeOpts : '<option value="">Add a college first</option>';
+      if (allColleges.some(c => c.id === current)) college.value = current;
+
+      const branch = document.getElementById('ms-branch');
+      const curBranch = branch.value || pref.branchId;
+      branch.innerHTML = branchOpts;
+      if (allBranches.some(b => b.id === curBranch)) branch.value = curBranch;
+
+      const sem = document.getElementById('ms-semester');
+      const curSem = sem.value || pref.semester;
+      sem.innerHTML = semesterOptions(false);
+      if (curSem) sem.value = String(curSem);
+
+      document.getElementById('ms-midno').value = String(pref.midNo || document.getElementById('ms-midno').value || 1);
+      const yearEl = document.getElementById('ms-year');
+      if (!yearEl.value) yearEl.value = pref.year || String(new Date().getFullYear());
+
+      fillMidSemSubjects(pref.subjectId);
+
+      const fCollege = document.getElementById('msf-college');
+      const fc = fCollege.value;
+      fCollege.innerHTML = '<option value="">All colleges</option>' + collegeOpts;
+      fCollege.value = fc;
+      const fBranch = document.getElementById('msf-branch');
+      const fb = fBranch.value;
+      fBranch.innerHTML = '<option value="">All branches</option>' + branchOpts;
+      fBranch.value = fb;
+      const fSem = document.getElementById('msf-semester');
+      const fs = fSem.value;
+      fSem.innerHTML = semesterOptions(true);
+      fSem.value = fs;
+    }
+
+    function fillMidSemSubjects(preferId) {
+      const list = subjectsFor(document.getElementById('ms-branch').value, document.getElementById('ms-semester').value);
+      const el = document.getElementById('ms-subject');
+      const cur = preferId || el.value;
+      el.innerHTML = list.length ? subjectOptions(list) : '<option value="">No subjects for this branch and semester</option>';
+      if (list.some(s => s.id === cur)) el.value = cur;
+    }
+
+    function onMidSemBranchSem() {
+      fillMidSemSubjects();
+      rememberMidSem();
+      renderMidSemQueue();
+    }
+
+    function rememberMidSem() {
+      savePref('midsem', {
+        collegeId: document.getElementById('ms-college').value,
+        branchId: document.getElementById('ms-branch').value,
+        semester: document.getElementById('ms-semester').value,
+        subjectId: document.getElementById('ms-subject').value,
+        midNo: document.getElementById('ms-midno').value,
+        year: document.getElementById('ms-year').value.trim(),
+      });
+    }
+
+    // Guess the subject from a file name such as "CS-501 mid1 2025.pdf".
+    function guessSubjectFromName(name, list) {
+      const flat = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const hit = list.find(s => {
+        const code = String(s.code || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return code && flat.includes(code);
+      });
+      return hit ? hit.id : null;
+    }
+    function guessMidFromName(name) {
+      const m = /mid[\s_-]*(?:sem[\s_-]*)?(?:term[\s_-]*)?([123])|(?:^|[^a-z])(?:mst|mte)[\s_-]*([123])/i.exec(String(name || ''));
+      return m ? (m[1] || m[2]) : null;
+    }
+    function guessYearFromName(name) {
+      const m = /(20\d{2})/.exec(String(name || ''));
+      return m ? m[1] : null;
+    }
+
+    function addMidSemFiles(files) {
+      const list = subjectsFor(document.getElementById('ms-branch').value, document.getElementById('ms-semester').value);
+      const defaults = {
+        subjectId: document.getElementById('ms-subject').value,
+        midNo: document.getElementById('ms-midno').value,
+        year: document.getElementById('ms-year').value.trim(),
+      };
+      let skipped = 0;
+      Array.from(files || []).forEach(file => {
+        if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { skipped++; return; }
+        midSemQueue.push({
+          key: ++midSemQueueSeq,
+          file,
+          label: file.name,
+          subjectId: guessSubjectFromName(file.name, list) || defaults.subjectId,
+          midNo: guessMidFromName(file.name) || defaults.midNo,
+          year: guessYearFromName(file.name) || defaults.year,
+          status: file.size > 4.4 * 1024 * 1024 ? 'Large file: may fail on Vercel (4.5 MB limit)' : 'Ready',
+          state: file.size > 4.4 * 1024 * 1024 ? 'busy' : '',
+        });
+      });
+      if (skipped) toast(`${skipped} file(s) skipped: only PDFs are allowed`, 'error');
+      renderMidSemQueue();
+    }
+
+    function addMidSemLink() {
+      const input = document.getElementById('ms-link');
+      const url = input.value.trim();
+      if (!/^https?:\/\//i.test(url)) { toast('Paste a full link starting with https://', 'error'); return; }
+      midSemQueue.push({
+        key: ++midSemQueueSeq,
+        url,
+        label: url.length > 48 ? url.slice(0, 45) + '...' : url,
+        subjectId: document.getElementById('ms-subject').value,
+        midNo: document.getElementById('ms-midno').value,
+        year: document.getElementById('ms-year').value.trim(),
+        status: 'Ready',
+        state: '',
+      });
+      input.value = '';
+      renderMidSemQueue();
+    }
+
+    function updateQueueItem(key, field, value) {
+      const item = midSemQueue.find(q => q.key === key);
+      if (item) item[field] = value;
+    }
+
+    function removeQueueItem(key) {
+      midSemQueue = midSemQueue.filter(q => q.key !== key);
+      renderMidSemQueue();
+    }
+
+    function clearMidSemQueue() {
+      midSemQueue = [];
+      renderMidSemQueue();
+    }
+
+    function renderMidSemQueue() {
+      const tbody = document.getElementById('ms-queue');
+      if (!tbody) return;
+      if (!midSemQueue.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:18px;">No files added yet</td></tr>';
+        return;
+      }
+      const list = subjectsFor(document.getElementById('ms-branch').value, document.getElementById('ms-semester').value);
+      tbody.innerHTML = midSemQueue.map(q => {
+        const opts = list.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === q.subjectId ? 'selected' : ''}>${escapeHtml(s.code)} - ${escapeHtml(s.name)}</option>`).join('');
+        const done = q.state === 'ok';
+        return `<tr>
+          <td style="max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(q.label)}">${escapeHtml(q.label)}</td>
+          <td><select ${done ? 'disabled' : ''} onchange="updateQueueItem(${q.key}, 'subjectId', this.value)" style="max-width:280px;">${opts}</select></td>
+          <td><select ${done ? 'disabled' : ''} onchange="updateQueueItem(${q.key}, 'midNo', this.value)">${[1, 2, 3].map(n => `<option value="${n}" ${String(n) === String(q.midNo) ? 'selected' : ''}>Mid ${n}</option>`).join('')}</select></td>
+          <td><input ${done ? 'disabled' : ''} value="${escapeHtml(q.year)}" style="width:80px;" oninput="updateQueueItem(${q.key}, 'year', this.value.trim())"></td>
+          <td><span class="ms-status ${q.state}">${escapeHtml(q.status)}</span></td>
+          <td>${done ? '' : `<button class="btn btn-sm btn-outline" onclick="removeQueueItem(${q.key})">Remove</button>`}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function uploadMidSemQueue() {
+      const collegeId = document.getElementById('ms-college').value;
+      const branchId = document.getElementById('ms-branch').value;
+      const semester = document.getElementById('ms-semester').value;
+      if (!collegeId) { toast('Add or pick a college first', 'error'); return; }
+      const pending = midSemQueue.filter(q => q.state !== 'ok');
+      if (!pending.length) { toast('Add some PDFs or links first', 'error'); return; }
+      rememberMidSem();
+      const btn = document.getElementById('ms-upload-btn');
+      btn.disabled = true;
+      let ok = 0, failed = 0;
+      for (const q of pending) {
+        if (!q.subjectId || !q.year) {
+          q.state = 'err'; q.status = 'Pick a subject and year'; failed++; renderMidSemQueue(); continue;
+        }
+        q.state = 'busy'; q.status = 'Uploading...'; renderMidSemQueue();
+        const fd = new FormData();
+        fd.append('collegeId', collegeId);
+        fd.append('branchId', branchId);
+        fd.append('semester', semester);
+        fd.append('subjectId', q.subjectId);
+        fd.append('midNo', q.midNo);
+        fd.append('year', q.year);
+        if (q.file) fd.append('pdf', q.file); else fd.append('pdfUrl', q.url);
+        try {
+          const res = await fetch(API + '/api/midsem', { method: 'POST', body: fd });
+          if (!res.ok) throw new Error(res.status === 413 ? 'File too large for the server' : await readError(res));
+          q.state = 'ok'; q.status = 'Uploaded'; ok++;
+        } catch (e) {
+          q.state = 'err'; q.status = e.message || 'Failed'; failed++;
+        }
+        renderMidSemQueue();
+      }
+      btn.disabled = false;
+      toast(failed ? `${ok} uploaded, ${failed} failed` : `${ok} paper(s) uploaded`, failed ? 'error' : 'success');
+      const [colleges, papers] = await Promise.all([api('/api/colleges?all=1'), api('/api/midsem')]).catch(() => [allColleges, allMidSem]);
+      allColleges = colleges; allMidSem = papers;
+      renderColleges();
+      renderMidSemTable();
+    }
+
+    function renderMidSemTable() {
+      const tbody = document.getElementById('midsem-table');
+      if (!tbody) return;
+      const fc = document.getElementById('msf-college').value;
+      const fb = document.getElementById('msf-branch').value;
+      const fs = document.getElementById('msf-semester').value;
+      const q = document.getElementById('msf-search').value.trim().toLowerCase();
+      const rows = allMidSem.filter(p =>
+        (!fc || p.collegeId === fc) &&
+        (!fb || p.branchId === fb) &&
+        (!fs || Number(p.semester) === Number(fs)) &&
+        (!q || `${p.subjectCode || ''} ${p.subjectName || ''}`.toLowerCase().includes(q))
+      );
+      document.getElementById('ms-check-all').checked = false;
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>${allMidSem.length ? 'No papers match these filters' : 'No mid sem papers uploaded yet'}</p></div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(p => `<tr>
+        <td><input type="checkbox" class="ms-check" value="${p.id}"></td>
+        <td>${escapeHtml(collegeLabel(p.collegeId))}</td>
+        <td style="color:var(--text);"><strong>${escapeHtml(p.subjectCode || '')}</strong> ${escapeHtml(p.subjectName || p.subjectId)}</td>
+        <td>${escapeHtml(getBranchLabel(p.branchId))} / Sem ${escapeHtml(p.semester)}</td>
+        <td><span class="badge badge-primary">Mid ${escapeHtml(p.midNo)}</span></td>
+        <td>${escapeHtml(p.year)}</td>
+        <td>${p.views || 0}</td>
+        <td class="actions-cell">
+          <button class="btn btn-sm btn-outline" onclick="previewPdf('${escapeHtml(p.pdfPath || '')}')">View</button>
+          <button class="btn btn-sm btn-outline" onclick="openMidSemEdit(${p.id})">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteMidSem(${p.id})">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+
+    function openMidSemEdit(id) {
+      const p = allMidSem.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('mse-id').value = id;
+      document.getElementById('mse-college').innerHTML = allColleges.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+      document.getElementById('mse-college').value = p.collegeId;
+      const list = allSubjects.slice().sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      document.getElementById('mse-subject').innerHTML = list.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(formatSubjectLabel(s))}</option>`).join('');
+      document.getElementById('mse-subject').value = p.subjectId;
+      document.getElementById('mse-midno').value = String(p.midNo || 1);
+      document.getElementById('mse-year').value = p.year || '';
+      document.getElementById('mse-pdf').value = '';
+      document.getElementById('mse-link').value = '';
+      openModal('midsem-modal');
+    }
+
+    async function saveMidSemEdit() {
+      const id = document.getElementById('mse-id').value;
+      const fd = new FormData();
+      fd.append('collegeId', document.getElementById('mse-college').value);
+      const subjectId = document.getElementById('mse-subject').value;
+      const subject = allSubjects.find(s => s.id === subjectId);
+      fd.append('subjectId', subjectId);
+      if (subject) { fd.append('branchId', subject.branchId); fd.append('semester', subject.semester); }
+      fd.append('midNo', document.getElementById('mse-midno').value);
+      fd.append('year', document.getElementById('mse-year').value.trim());
+      const file = document.getElementById('mse-pdf').files[0];
+      const link = document.getElementById('mse-link').value.trim();
+      if (file) fd.append('pdf', file); else if (link) fd.append('pdfUrl', link);
+      try {
+        const res = await fetch(API + '/api/midsem/' + id, { method: 'PUT', body: fd });
+        if (!res.ok) throw new Error(await readError(res));
+        toast('Paper updated');
+        closeModal('midsem-modal');
+        loadMidSem();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteMidSem(id) {
+      if (!confirm('Delete this mid sem paper?')) return;
+      try {
+        await api('/api/midsem/' + id, { method: 'DELETE' });
+        toast('Paper deleted');
+        loadMidSem();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteSelectedMidSem() {
+      const ids = Array.from(document.querySelectorAll('.ms-check:checked')).map(c => c.value);
+      if (!ids.length) { toast('Tick the papers you want to delete', 'error'); return; }
+      if (!confirm(`Delete ${ids.length} mid sem paper(s)?`)) return;
+      let failed = 0;
+      for (const id of ids) {
+        try { await api('/api/midsem/' + id, { method: 'DELETE' }); } catch { failed++; }
+      }
+      toast(failed ? `${ids.length - failed} deleted, ${failed} failed` : `${ids.length} deleted`, failed ? 'error' : 'success');
+      loadMidSem();
+    }
+
+    // Drag and drop: the mid sem drop zone, and the PDF box of the Add Paper form.
+    (function setupDropZones() {
+      const zone = document.getElementById('ms-drop');
+      if (zone) {
+        ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('drag'); }));
+        zone.addEventListener('drop', e => addMidSemFiles(e.dataTransfer.files));
+      }
+      const paperInput = document.getElementById('paper-pdf');
+      const paperModal = document.getElementById('paper-modal');
+      if (paperInput && paperModal) {
+        paperModal.addEventListener('dragover', e => e.preventDefault());
+        paperModal.addEventListener('drop', e => {
+          e.preventDefault();
+          const file = Array.from(e.dataTransfer.files || []).find(f => f.type === 'application/pdf');
+          if (!file) return;
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          paperInput.files = dt.files;
+          toast('PDF added: ' + file.name);
+        });
+      }
+      // Stop a PDF dropped outside a drop zone from opening in the tab.
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('drop', e => e.preventDefault());
+    })();
   </script>
 </body>
 </html>

@@ -738,6 +738,89 @@ export const storage = {
     };
   },
 
+  // ---- COLLEGES (mid sem papers) ----
+  async getAllColleges() {
+    const snap = await db.collection("colleges").get();
+    return snap.docs
+      .map((d) => d.data())
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  },
+
+  async getCollege(id: string) {
+    const doc = await db.collection("colleges").doc(id).get();
+    return toDoc(doc);
+  },
+
+  async createCollege(data: any) {
+    const payload = { ...data, createdAt: now() };
+    await db.collection("colleges").doc(String(data.id)).set(payload);
+    return payload;
+  },
+
+  async updateCollege(id: string, data: any) {
+    const ref = db.collection("colleges").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return undefined;
+    await ref.set({ ...data, id }, { merge: true });
+    const updated = await ref.get();
+    return updated.data();
+  },
+
+  async deleteCollege(id: string) {
+    await db.collection("colleges").doc(id).delete();
+  },
+
+  // ---- MID SEM PAPERS ----
+  async getMidSemPapers(filter: { collegeId?: string; branchId?: string; semester?: number; subjectId?: string } = {}) {
+    let query: any = db.collection("midSemPapers");
+    if (filter.collegeId) query = query.where("collegeId", "==", filter.collegeId);
+    const snap = await query.get();
+    return snap.docs
+      .map((d: any) => d.data())
+      .filter((p: any) =>
+        (!filter.branchId || p.branchId === filter.branchId) &&
+        (!filter.semester || Number(p.semester) === Number(filter.semester)) &&
+        (!filter.subjectId || p.subjectId === filter.subjectId),
+      )
+      .sort((a: any, b: any) =>
+        String(b.year || "").localeCompare(String(a.year || "")) || Number(a.midNo || 0) - Number(b.midNo || 0),
+      );
+  },
+
+  async getMidSemPaper(id: number) {
+    const doc = await db.collection("midSemPapers").doc(String(id)).get();
+    return toDoc(doc);
+  },
+
+  async createMidSemPaper(data: any) {
+    const id = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+    const payload = { ...data, id, views: 0, createdAt: now() };
+    await db.collection("midSemPapers").doc(String(id)).set(payload);
+    return payload;
+  },
+
+  async updateMidSemPaper(id: number, data: any) {
+    const ref = db.collection("midSemPapers").doc(String(id));
+    const snap = await ref.get();
+    if (!snap.exists) return undefined;
+    await ref.set({ ...data, id }, { merge: true });
+    const updated = await ref.get();
+    return updated.data();
+  },
+
+  async deleteMidSemPaper(id: number) {
+    await db.collection("midSemPapers").doc(String(id)).delete();
+  },
+
+  async incrementMidSemViews(id: number) {
+    const ref = db.collection("midSemPapers").doc(String(id));
+    const snap = await ref.get();
+    if (!snap.exists) return undefined;
+    await ref.set({ views: FieldValue.increment(1) }, { merge: true });
+    const updated = await ref.get();
+    return updated.data();
+  },
+
   // ---- EVENTS ----
   async getAllEvents() {
     const snap = await db.collection("events").orderBy("date", "desc").get();

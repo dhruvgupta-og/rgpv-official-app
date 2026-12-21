@@ -25,6 +25,8 @@ const COLLECTIONS = [
   "pyqAnalytics",
   "pyqPaperExtracts",
   "events",
+  "colleges",
+  "midSemPapers",
   "eventRegistrations",
   "notifications",
   "pushTokens",

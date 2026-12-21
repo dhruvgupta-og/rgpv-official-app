@@ -4,6 +4,7 @@
 //   /rgpv/cse/sem-4/cs-402                      subject
 //   /rgpv/cse/sem-4/cs-402/important-questions  important questions
 //   /rgpv/cse/sem-4/cs-402/predicted-paper      predicted paper
+//   /rgpv/cse/sem-4/cs-402/mid-sem              college-wise mid sem papers
 //   /rgpv/cse/sem-4/cs-402/unit-1               unit short notes
 
 type SubjectLike = { branchId: string; semester: number | string; code: string };
@@ -31,6 +32,10 @@ export function importantQuestionsPath(subject: SubjectLike) {
 
 export function predictedPaperPath(subject: SubjectLike) {
   return `${subjectPath(subject)}/predicted-paper`;
+}
+
+export function midSemPath(subject: SubjectLike, collegeId?: string) {
+  return `${subjectPath(subject)}/mid-sem${collegeId ? `?college=${encodeURIComponent(collegeId)}` : ""}`;
 }
 
 export function unitNotesPath(subject: SubjectLike, unitNumber: number) {

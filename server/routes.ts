@@ -2640,6 +2640,197 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ---- COLLEGES + MID SEM PAPERS ----
+  const audit = (req: Request, action: string, entity: string, entityId: string, details?: any) =>
+    storage.createAuditLog({ userId: (req as any).adminUser?.id, action, entity, entityId, details, ip: req.ip });
+
+  const cleanCollege = (body: any) => {
+    const out: any = {};
+    for (const key of ["name", "shortName", "city", "logoUrl"]) {
+      if (body?.[key] !== undefined) out[key] = String(body[key] ?? "").trim();
+    }
+    if (body?.visible !== undefined) out.visible = body.visible === true || body.visible === "true";
+    return out;
+  };
+
+  app.get("/api/colleges", async (req: Request, res: Response) => {
+    try {
+      const [colleges, papers] = await Promise.all([storage.getAllColleges(), storage.getMidSemPapers()]);
+      const counts = new Map<string, number>();
+      for (const p of papers) counts.set(p.collegeId, (counts.get(p.collegeId) || 0) + 1);
+      const all = req.query.all === "1";
+      res.json(
+        colleges
+          .filter((c: any) => all || c.visible !== false)
+          .map((c: any) => ({ ...c, paperCount: counts.get(c.id) || 0 })),
+      );
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/colleges/:id", async (req: Request, res: Response) => {
+    try {
+      const college = await storage.getCollege(String(req.params.id));
+      if (!college) return res.status(404).json({ error: "Not found" });
+      res.json(college);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/colleges", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = cleanCollege(req.body);
+      if (!data.name) return res.status(400).json({ error: "College name is required" });
+      const base = slugify(String(data.shortName || data.name)) || slugify(data.name);
+      if (!base) return res.status(400).json({ error: "Could not make an id for this college" });
+      let id = base;
+      if (await storage.getCollege(id)) id = slugify(data.name) || base;
+      for (let n = 2; await storage.getCollege(id); n++) id = `${base}-${n}`;
+      const college = await storage.createCollege({ visible: true, ...data, id });
+      await audit(req, "create", "college", id, college);
+      res.status(201).json(college);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.put("/api/colleges/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = cleanCollege(req.body);
+      const college = await storage.updateCollege(String(req.params.id), data);
+      if (!college) return res.status(404).json({ error: "Not found" });
+      await audit(req, "update", "college", String(req.params.id), data);
+      res.json(college);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/colleges/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const papers = await storage.getMidSemPapers({ collegeId: String(req.params.id) });
+      if (papers.length && req.query.force !== "1") {
+        return res.status(409).json({ error: `This college still has ${papers.length} mid sem paper(s). Delete or move them first.` });
+      }
+      for (const p of papers) await storage.deleteMidSemPaper(Number(p.id));
+      await storage.deleteCollege(String(req.params.id));
+      await audit(req, "delete", "college", String(req.params.id), { papersDeleted: papers.length });
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/midsem", async (req: Request, res: Response) => {
+    try {
+      const papers = await storage.getMidSemPapers({
+        collegeId: req.query.collegeId ? String(req.query.collegeId) : undefined,
+        branchId: req.query.branchId ? String(req.query.branchId) : undefined,
+        semester: req.query.semester ? Number(req.query.semester) : undefined,
+        subjectId: req.query.subjectId ? String(req.query.subjectId) : undefined,
+      });
+      res.json(papers);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  const readMidSemFields = async (body: any, partial: boolean) => {
+    const out: any = {};
+    const str = (k: string) => (body?.[k] !== undefined ? String(body[k] ?? "").trim() : undefined);
+    const collegeId = str("collegeId");
+    const branchId = str("branchId");
+    const subjectId = str("subjectId");
+    const year = str("year");
+    const title = str("title");
+    const semester = body?.semester !== undefined && body.semester !== "" ? Number(body.semester) : undefined;
+    const midNo = body?.midNo !== undefined && body.midNo !== "" ? Number(body.midNo) : undefined;
+
+    if (collegeId !== undefined) {
+      if (!(await storage.getCollege(collegeId))) throw Object.assign(new Error(`College not found: ${collegeId}`), { status: 400 });
+      out.collegeId = collegeId;
+    }
+    if (subjectId !== undefined) {
+      const subject: any = subjectId ? await storage.getSubject(subjectId) : undefined;
+      if (subjectId && !subject) throw Object.assign(new Error(`Subject not found: ${subjectId}`), { status: 400 });
+      out.subjectId = subjectId;
+      if (subject) {
+        out.subjectName = subject.name || "";
+        out.subjectCode = subject.code || "";
+        if (!branchId && subject.branchId) out.branchId = subject.branchId;
+        if (semester === undefined && subject.semester) out.semester = Number(subject.semester);
+      }
+    }
+    if (branchId) out.branchId = branchId;
+    if (semester !== undefined) {
+      if (!Number.isInteger(semester) || semester < 1 || semester > 8) throw Object.assign(new Error("Semester must be 1 to 8"), { status: 400 });
+      out.semester = semester;
+    }
+    if (midNo !== undefined) {
+      if (![1, 2, 3].includes(midNo)) throw Object.assign(new Error("Mid sem number must be 1, 2 or 3"), { status: 400 });
+      out.midNo = midNo;
+    }
+    if (year !== undefined) out.year = year;
+    if (title !== undefined) out.title = title;
+
+    if (!partial) {
+      for (const k of ["collegeId", "branchId", "semester", "subjectId", "midNo", "year"]) {
+        if (out[k] === undefined || out[k] === "") throw Object.assign(new Error(`${k} is required`), { status: 400 });
+      }
+    }
+    return out;
+  };
+
+  app.post("/api/midsem", requireAdmin, upload.single("pdf"), async (req: Request, res: Response) => {
+    try {
+      const data = await readMidSemFields(req.body, false);
+      const pdfLink = normalizePdfLink(req.body.pdfUrl);
+      const pdfPath = req.file ? await uploadPdfToFirebase(req.file) : pdfLink || null;
+      if (!pdfPath) return res.status(400).json({ error: "Attach a PDF or paste a PDF link" });
+      const paper = await storage.createMidSemPaper({ ...data, pdfPath });
+      await audit(req, "create", "midsem_paper", String(paper.id), paper);
+      res.status(201).json(paper);
+    } catch (e: any) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
+  });
+
+  app.put("/api/midsem/:id", requireAdmin, upload.single("pdf"), async (req: Request, res: Response) => {
+    try {
+      const data = await readMidSemFields(req.body, true);
+      if (req.file) data.pdfPath = await uploadPdfToFirebase(req.file);
+      else if (req.body.pdfUrl) data.pdfPath = normalizePdfLink(req.body.pdfUrl);
+      const paper = await storage.updateMidSemPaper(Number(String(req.params.id)), data);
+      if (!paper) return res.status(404).json({ error: "Not found" });
+      await audit(req, "update", "midsem_paper", String(req.params.id), data);
+      res.json(paper);
+    } catch (e: any) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/midsem/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await storage.deleteMidSemPaper(Number(String(req.params.id)));
+      await audit(req, "delete", "midsem_paper", String(req.params.id));
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/midsem/:id/view", async (req: Request, res: Response) => {
+    try {
+      const paper = await storage.incrementMidSemViews(Number(String(req.params.id)));
+      if (!paper) return res.status(404).json({ error: "Not found" });
+      res.json({ success: true, views: paper.views });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // ---- ADMIN PAGE ----
   app.get("/admin", (_req: Request, res: Response) => {
     const templatePath = path.resolve(process.cwd(), "server", "templates", "admin.html");
