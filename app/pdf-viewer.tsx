@@ -7,9 +7,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ensureProfileComplete } from "@/lib/profile-guard";
 import { getDirectPdfUrl } from "@/lib/pdf-viewer";
+import { WebPdfPage } from "@/components/web/WebPdfPage";
 
 export default function PdfViewerScreen() {
-  const { url, title, local } = useLocalSearchParams<{ url?: string; title?: string; local?: string }>();
+  const { url, title, local, subjectId, paperId } = useLocalSearchParams<{
+    url?: string;
+    title?: string;
+    local?: string;
+    subjectId?: string;
+    paperId?: string;
+  }>();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,7 +71,15 @@ export default function PdfViewerScreen() {
   }
 
   if ((Platform.OS as string) === "web") {
-    return <WebPdfPage url={webUrl} title={decodedTitle} />;
+    return (
+      <WebPdfPage
+        url={webUrl}
+        rawUrlParam={url || ""}
+        title={decodedTitle}
+        subjectId={subjectId ? String(subjectId) : undefined}
+        paperId={paperId ? String(paperId) : undefined}
+      />
+    );
   }
 
   return (
@@ -160,115 +175,3 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   });
 }
 
-/** The website's paper page: a header with the paper's name and actions, and the PDF in a framed panel. */
-function WebPdfPage({ url, title }: { url: string; title: string }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeWebStyles(colors), [colors]);
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
-
-  return (
-    <View style={styles.page}>
-      <View style={styles.head}>
-        <Pressable onPress={goBack} style={({ hovered }: any) => [styles.backLink, hovered && { opacity: 0.8 }]}>
-          <Ionicons name="arrow-back" size={16} color={colors.primary} />
-          <Text style={styles.backText}>Back</Text>
-        </Pressable>
-        <View style={styles.titleRow}>
-          <View style={styles.fileIcon}>
-            <Ionicons name="document-text-outline" size={22} color={colors.primary} />
-          </View>
-          <View style={{ flex: 1, minWidth: 220 }}>
-            <Text style={styles.eyebrow}>Previous year paper</Text>
-            <Text style={styles.title} numberOfLines={2}>{title}</Text>
-          </View>
-          {url ? (
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => window.open(url, "_blank", "noopener")}
-                style={({ hovered }: any) => [styles.secondaryBtn, hovered && { backgroundColor: colors.cardLight }]}
-              >
-                <Ionicons name="open-outline" size={16} color={colors.text} />
-                <Text style={styles.secondaryText}>Open in new tab</Text>
-              </Pressable>
-              <a href={url} target="_blank" rel="noopener" download style={{ textDecoration: "none" }}>
-                <View style={styles.primaryBtn}>
-                  <Ionicons name="download-outline" size={16} color="#fff" />
-                  <Text style={styles.primaryText}>Download</Text>
-                </View>
-              </a>
-            </View>
-          ) : null}
-        </View>
-      </View>
-      <View style={styles.frame}>
-        {url ? (
-          <iframe src={url} title={title} style={{ flex: 1, width: "100%", height: "100%", border: "none", background: "#fff" } as any} />
-        ) : (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>PDF link not available</Text>
-          </View>
-        )}
-      </View>
-    </View>
-  );
-}
-
-function makeWebStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 20 },
-    head: { paddingTop: 20, paddingBottom: 16, gap: 12 },
-    backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
-    backText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
-    titleRow: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" },
-    fileIcon: {
-      width: 46,
-      height: 46,
-      borderRadius: 12,
-      backgroundColor: colors.primary + "1A",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    eyebrow: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 12,
-      letterSpacing: 0.8,
-      textTransform: "uppercase",
-      color: colors.textMuted,
-    },
-    title: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3, color: colors.text, marginTop: 2 },
-    actions: { flexDirection: "row", gap: 10 },
-    secondaryBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      height: 40,
-      paddingHorizontal: 14,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-    },
-    secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.text },
-    primaryBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      height: 40,
-      paddingHorizontal: 16,
-      borderRadius: 10,
-      backgroundColor: colors.primary,
-    },
-    primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" },
-    frame: {
-      flex: 1,
-      minHeight: 480,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-      overflow: "hidden",
-    },
-    empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-    emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textMuted },
-  });
-}

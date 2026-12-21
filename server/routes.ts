@@ -1,3 +1,4 @@
+import { branchPath, subjectPath, importantQuestionsPath, predictedPaperPath } from "@shared/web-links";
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import multer from "multer";
@@ -1050,6 +1051,73 @@ async function getOrGenerateAnalytics(req: Request, subjectId: string, shouldGen
   return pending;
 }
 
+const unitNotesLocks = new Map<string, Promise<any>>();
+
+const UNIT_NOTES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    summary: { type: "string" },
+    sections: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          heading: { type: "string" },
+          points: { type: "array", items: { type: "string" } },
+        },
+        required: ["heading", "points"],
+      },
+    },
+    keyTerms: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: { term: { type: "string" }, meaning: { type: "string" } },
+        required: ["term", "meaning"],
+      },
+    },
+    examTips: { type: "array", items: { type: "string" } },
+  },
+  required: ["summary", "sections", "keyTerms", "examTips"],
+};
+
+// Writes exam-focused short notes for one unit from its official syllabus topics.
+async function generateUnitNotes(subjectId: string, unitNumber: number) {
+  const subject = await storage.getSubject(subjectId);
+  if (!subject) return { notes: null, status: "subject_not_found" };
+  const syllabus = await getSubjectSyllabus(subject);
+  const unit = (syllabus as any[]).find((u: any) => Number(u.unitNumber) === unitNumber);
+  if (!unit) return { notes: null, status: "missing_syllabus" };
+
+  const result = await runAnalyzerModel({
+    system:
+      "You write short revision notes for an RGPV B.Tech exam. Cover every syllabus topic given, in order, " +
+      "as sections with 3 to 6 crisp bullet points each (definitions, key points, formulas in plain text, small examples). " +
+      "Add a 2-sentence summary, up to 8 key terms with one-line meanings, and 3 to 5 exam tips. " +
+      "Write for students, in simple English. Do not invent topics outside the syllabus.",
+    userText:
+      `Subject: ${subject.code} - ${subject.name}\nUnit ${unitNumber}: ${unit.title || ""}\n` +
+      `Topics:\n${(unit.topics || []).map((t: string) => `- ${t}`).join("\n")}`,
+    pdfs: [],
+    schema: UNIT_NOTES_SCHEMA,
+    deadline: Date.now() + ANALYZER_TIME_BUDGET_MS,
+  });
+  const parsed = result.parsed || {};
+  const notes = await storage.saveUnitNotes(subjectId, unitNumber, {
+    unitTitle: unit.title || `Unit ${unitNumber}`,
+    summary: String(parsed.summary || ""),
+    sections: Array.isArray(parsed.sections) ? parsed.sections : [],
+    keyTerms: Array.isArray(parsed.keyTerms) ? parsed.keyTerms : [],
+    examTips: Array.isArray(parsed.examTips) ? parsed.examTips : [],
+    generatedBy: result.provider,
+    model: result.model,
+  });
+  return { notes, status: "ready" };
+}
+
 function slugify(value: string) {
   return value
     .toLowerCase()
@@ -2044,6 +2112,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
+  });
+
+  // Every question read from this subject's papers (by the PYQ analyzer), grouped by paper.
+  app.get("/api/subjects/:subjectId/questions", async (req: Request, res: Response) => {
+    try {
+      const subjectId = String(req.params.subjectId);
+      const extracts = await storage.getPaperExtractsForSubject(subjectId);
+      res.json(
+        extracts
+          .filter((e: any) => !e.skipped && Array.isArray(e.questions) && e.questions.length)
+          .map((e: any) => ({ paperId: String(e.paperId), label: e.label, questions: e.questions })),
+      );
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Short notes for one syllabus unit. Read-only unless ?generate=1, which writes them once with the AI.
+  app.get("/api/subjects/:subjectId/units/:unit/notes", async (req: Request, res: Response) => {
+    try {
+      const subjectId = String(req.params.subjectId);
+      const unitNumber = Number(req.params.unit);
+      if (!Number.isInteger(unitNumber) || unitNumber < 1 || unitNumber > 12) {
+        return res.status(400).json({ error: "Bad unit number" });
+      }
+      const existing = await storage.getUnitNotes(subjectId, unitNumber);
+      if (existing) return res.json({ notes: existing, status: "ready" });
+      if (String(req.query.generate || "") !== "1") return res.json({ notes: null, status: "not_generated" });
+      if (!hasAnalyzerKey()) return res.json({ notes: null, status: "missing_api_key" });
+
+      const key = `${subjectId}__${unitNumber}`;
+      if (!unitNotesLocks.has(key)) {
+        unitNotesLocks.set(
+          key,
+          generateUnitNotes(subjectId, unitNumber).finally(() => unitNotesLocks.delete(key)),
+        );
+      }
+      res.json(await unitNotesLocks.get(key));
+    } catch (e: any) {
+      res.status(500).json({ notes: null, status: "generation_failed", reason: e.message });
+    }
+  });
+
+  // Search engines: a list of every website page, built from the live data.
+  app.get("/sitemap.xml", async (req: Request, res: Response) => {
+    try {
+      const base = getRequestBaseUrl(req);
+      const [branches, subjects] = await Promise.all([storage.getAllBranches(), storage.getAllSubjects()]);
+      const urls = new Set<string>(["/", "/rgpv/subjects", "/rgpv/semesters"]);
+      for (const b of branches as any[]) {
+        urls.add(branchPath(b.id));
+        for (let sem = 1; sem <= 8; sem++) urls.add(branchPath(b.id, sem));
+      }
+      for (const s of subjects as any[]) {
+        if (!s?.code || !s?.branchId || !s?.semester) continue;
+        urls.add(subjectPath(s));
+        urls.add(importantQuestionsPath(s));
+        urls.add(predictedPaperPath(s));
+      }
+      const body = Array.from(urls)
+        .map((u) => `  <url><loc>${htmlEscape(base + u)}</loc></url>`)
+        .join("\n");
+      res
+        .type("application/xml")
+        .set("Cache-Control", "public, max-age=3600")
+        .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
+    } catch (e: any) {
+      res.status(500).type("text/plain").send(e.message);
+    }
+  });
+
+  app.get("/robots.txt", (req: Request, res: Response) => {
+    res
+      .type("text/plain")
+      .send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${getRequestBaseUrl(req)}/sitemap.xml\n`);
   });
 
   app.get("/api/papers", async (req: Request, res: Response) => {

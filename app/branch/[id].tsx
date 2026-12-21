@@ -9,6 +9,8 @@ import type { Branch, Subject } from "@/lib/rgpv-data";
 import { useBookmarks } from "@/lib/bookmarks";
 import { useTheme } from "@/lib/theme";
 import { WebFooter } from "@/components/web/WebFooter";
+import { PageHead } from "@/components/web/ui";
+import { branchPath, parseSemSlug, subjectPath } from "@shared/web-links";
 
 const isWeb = Platform.OS === "web";
 
@@ -42,6 +44,10 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    if (isWeb) {
+      router.push(subjectPath(subject) as any);
+      return;
     }
     router.push({ pathname: "/subject/[id]", params: { id: subject.id } });
   };
@@ -84,7 +90,10 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
 }
 
 export default function BranchScreen() {
-  const { id, sem } = useLocalSearchParams<{ id: string; sem?: string }>();
+  // Also shown at the website's clean links, /rgpv/:branch and /rgpv/:branch/sem-N.
+  const params = useLocalSearchParams<{ id?: string; branch?: string; sem?: string }>();
+  const id = (params.id || params.branch) as string;
+  const sem = params.sem;
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors } = useTheme();
@@ -99,7 +108,7 @@ export default function BranchScreen() {
   });
 
   // The website's home page picker links here with ?sem=N.
-  const semFromLink = sem ? Number.parseInt(sem, 10) : NaN;
+  const semFromLink = sem ? parseSemSlug(sem) ?? Number.parseInt(sem, 10) : NaN;
   const [selectedSem, setSelectedSem] = useState<number | "all" | null>(
     semFromLink >= 1 && semFromLink <= 8 ? semFromLink : null,
   );
@@ -154,12 +163,22 @@ export default function BranchScreen() {
     <View style={styles.container}>
       {isWeb ? (
         <View style={styles.webHead}>
+          <PageHead
+            title={`RGPV ${branch.shortName} ${currentSem === "all" ? "" : `semester ${currentSem} `}subjects – syllabus and previous year papers`}
+            description={`${branch.name}${currentSem === "all" ? "" : ` semester ${currentSem}`}: ${filteredSubjects.length} RGPV subjects with syllabus, previous year papers and important questions.`}
+          />
           <View style={styles.crumbs}>
             <Pressable onPress={() => router.push("/")}>
               <Text style={styles.crumbLink}>Home</Text>
             </Pressable>
             <Feather name="chevron-right" size={14} color={colors.textMuted} />
-            <Text style={styles.crumbCurrent}>{branch.shortName}</Text>
+            {currentSem !== "all" ? (
+              <Pressable onPress={() => router.push(branchPath(branch.id) as any)}>
+                <Text style={styles.crumbLink}>{branch.shortName}</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.crumbCurrent}>{branch.shortName}</Text>
+            )}
             {currentSem !== "all" && (
               <>
                 <Feather name="chevron-right" size={14} color={colors.textMuted} />

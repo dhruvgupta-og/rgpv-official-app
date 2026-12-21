@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Subject, Branch } from "@/lib/rgpv-data";
 import { useBookmarks } from "@/lib/bookmarks";
 import { useTheme } from "@/lib/theme";
+import { subjectPath } from "@shared/web-links";
 
 function SubjectResultItem({ subject, branches }: { subject: Subject; branches: Branch[] }) {
   const branch = branches.find(b => b.id === subject.branchId);
@@ -19,6 +20,10 @@ function SubjectResultItem({ subject, branches }: { subject: Subject; branches: 
   const handlePress = () => {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    if (Platform.OS === "web") {
+      router.push(subjectPath(subject) as any);
+      return;
     }
     router.push({ pathname: "/subject/[id]", params: { id: subject.id } });
   };

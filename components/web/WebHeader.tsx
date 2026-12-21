@@ -7,6 +7,7 @@ import { useTheme } from "@/lib/theme";
 import { auth, firebase } from "@/lib/firebase-client";
 import type { Branch } from "@/lib/rgpv-data";
 import { BranchIcon } from "./branch-icon";
+import { branchPath } from "@shared/web-links";
 
 export const WEB_CONTENT_MAX_WIDTH = 1180;
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -36,6 +37,7 @@ export function WebHeader() {
 
   const firstName = (user?.displayName || "").trim().split(/\s+/)[0];
   const isActive = (path: string) => (path === "/" ? pathname === "/" : pathname.startsWith(path));
+  const onBranchPage = pathname.startsWith("/branch") || (pathname.startsWith("/rgpv/") && !pathname.startsWith("/rgpv/subjects") && !pathname.startsWith("/rgpv/semesters"));
 
   const navLink = (label: string, path: string) => (
     <Pressable key={path} onPress={() => go(path)} style={({ hovered }: any) => [styles.navLink, hovered && styles.navLinkHover]}>
@@ -48,7 +50,7 @@ export function WebHeader() {
       {branches.map((b) => (
         <Pressable
           key={b.id}
-          onPress={() => go({ pathname: "/branch/[id]", params: { id: b.id } })}
+          onPress={() => go(branchPath(b.id))}
           style={({ hovered }: any) => [styles.dropdownItem, hovered && styles.dropdownItemHover]}
         >
           <View style={[styles.dropdownIcon, { backgroundColor: b.color + "1F" }]}>
@@ -74,6 +76,9 @@ export function WebHeader() {
           <Text style={styles.semChipText}>Semester {s}</Text>
         </Pressable>
       ))}
+      <Pressable onPress={() => go("/rgpv/semesters")} style={({ hovered }: any) => [styles.semChip, hovered && styles.dropdownItemHover]}>
+        <Text style={[styles.semChipText, { color: colors.primary }]}>All semesters →</Text>
+      </Pressable>
     </View>
   );
 
@@ -92,14 +97,15 @@ export function WebHeader() {
         {!compact && (
           <View style={styles.nav}>
             <Pressable onPress={() => toggleMenu("branches")} style={({ hovered }: any) => [styles.navLink, (hovered || menu === "branches") && styles.navLinkHover]}>
-              <Text style={[styles.navLinkText, isActive("/branch") && styles.navLinkTextActive]}>Browse</Text>
+              <Text style={[styles.navLinkText, onBranchPage && styles.navLinkTextActive]}>Browse</Text>
               <Feather name={menu === "branches" ? "chevron-up" : "chevron-down"} size={14} color={colors.textSecondary} />
             </Pressable>
             <Pressable onPress={() => toggleMenu("semesters")} style={({ hovered }: any) => [styles.navLink, (hovered || menu === "semesters") && styles.navLinkHover]}>
               <Text style={styles.navLinkText}>Semesters</Text>
               <Feather name={menu === "semesters" ? "chevron-up" : "chevron-down"} size={14} color={colors.textSecondary} />
             </Pressable>
-            {navLink("All subjects", "/search")}
+            {navLink("All subjects", "/rgpv/subjects")}
+            {navLink("Search", "/search")}
             {navLink("Events", "/events")}
             {navLink("Alerts", "/notifications")}
           </View>
@@ -142,7 +148,9 @@ export function WebHeader() {
       {menu === "mobile" && compact && (
         <View style={styles.mobilePanel}>
           {navLink("Home", "/")}
-          {navLink("All subjects", "/search")}
+          {navLink("All subjects", "/rgpv/subjects")}
+          {navLink("Semesters", "/rgpv/semesters")}
+          {navLink("Search", "/search")}
           {navLink("Events", "/events")}
           {navLink("Alerts", "/notifications")}
           {navLink(user ? `Profile${firstName ? ` (${firstName})` : ""}` : "Sign in", "/profile")}
