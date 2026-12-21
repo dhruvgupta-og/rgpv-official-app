@@ -55,3 +55,20 @@ web development against a separate backend.
 - "Download" on a paper saves it to My Downloads as a link and opens it in the browser's
   PDF viewer, instead of storing the file on the device.
 - Analytics ids are kept in `localStorage`, because `expo-secure-store` has no web version.
+
+## Website pages (Dec 2026)
+
+Clean links, built from `shared/web-links.ts`:
+
+| Link | Page |
+| --- | --- |
+| `/rgpv/cse`, `/rgpv/cse/sem-4` | branch, one semester |
+| `/rgpv/cse/sem-4/cs-402` | subject: exam prep, papers, syllabus, videos, other subjects |
+| `.../important-questions` | ranked important questions, marks by unit, every past question by unit |
+| `.../predicted-paper` | one question per unit from the most repeated topics |
+| `.../unit-1` | short notes for one unit |
+| `/rgpv/subjects`, `/rgpv/semesters` | all subjects directory, semesters page |
+
+- Important questions and the predicted paper use the PYQ analysis (`/api/subjects/:id/analytics`), so they need `GEMINI_API_KEY` (or `OPENAI_API_KEY`) the first time.
+- Unit notes are written once per unit by the same AI key from the unit's syllabus topics and cached in the `unitNotes` collection (`/api/subjects/:id/units/:n/notes`). Delete a document there to have it rewritten.
+- `/sitemap.xml` and `/robots.txt` are served by the API. Submit `https://<your domain>/sitemap.xml` in Google Search Console.

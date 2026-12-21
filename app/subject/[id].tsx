@@ -13,6 +13,7 @@ import { getViewerUrl } from "@/lib/pdf-viewer";
 import { useTheme } from "@/lib/theme";
 import { downloadPaper, isDownloaded, type DownloadItem } from "@/lib/downloads";
 import { ensureProfileComplete } from "@/lib/profile-guard";
+import { WebSubjectById } from "@/components/web/WebSubject";
 
 type TabType = "syllabus" | "papers" | "videos" | "analyzer";
 
@@ -240,6 +241,13 @@ interface SubjectDetail extends Subject {
 }
 
 export default function SubjectScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // The website shows its own subject page (exam prep, papers, unit notes); the app keeps this one.
+  if (Platform.OS === "web") return <WebSubjectById id={String(id)} />;
+  return <AppSubjectScreen />;
+}
+
+function AppSubjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { isBookmarked, toggleBookmark } = useBookmarks();

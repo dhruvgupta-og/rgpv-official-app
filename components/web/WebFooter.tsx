@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
 import type { Branch } from "@/lib/rgpv-data";
+import { branchPath } from "@shared/web-links";
 
 /** Site footer with link columns, shown at the bottom of the website's pages. */
 export function WebFooter() {
@@ -46,13 +47,15 @@ export function WebFooter() {
         <View style={styles.col}>
           <Text style={styles.colTitle}>Browse</Text>
           {branches.slice(0, 8).map((b) =>
-            link(b.shortName, () => router.push({ pathname: "/branch/[id]", params: { id: b.id } }), b.id),
+            link(b.shortName, () => router.push(branchPath(b.id) as any), b.id),
           )}
         </View>
 
         <View style={styles.col}>
           <Text style={styles.colTitle}>Resources</Text>
-          {link("All subjects", () => router.push("/search"))}
+          {link("All subjects", () => router.push("/rgpv/subjects"))}
+          {link("Semesters", () => router.push("/rgpv/semesters"))}
+          {link("Search", () => router.push("/search"))}
           {link("Events", () => router.push("/events"))}
           {link("Alerts", () => router.push("/notifications"))}
           {link("My profile", () => router.push("/profile"))}

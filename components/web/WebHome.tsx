@@ -9,7 +9,9 @@ import type { Branch, Paper, Subject } from "@/lib/rgpv-data";
 import { BranchIcon } from "./branch-icon";
 import { WebFooter } from "./WebFooter";
 import { WEB_CONTENT_MAX_WIDTH } from "./WebHeader";
-import { examLabel, openPaper } from "./open-paper";
+import { examLabel, getLastRead, openPaper, reopenLastRead, type LastRead } from "./open-paper";
+import { branchPath } from "@shared/web-links";
+import { PageHead } from "./ui";
 
 const MONTHS: Record<string, number> = {
   Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12,
@@ -47,6 +49,11 @@ export function WebHome() {
   const [branchId, setBranchId] = useState("");
   const [sem, setSem] = useState(params.sem || "");
 
+  const [lastRead, setLastRead] = useState<LastRead | null>(null);
+  useEffect(() => {
+    getLastRead().then(setLastRead);
+  }, []);
+
   // Start the picker on the student's own branch when their profile has one.
   useEffect(() => {
     getStoredProfile()
@@ -78,7 +85,7 @@ export function WebHome() {
 
   const showSubjects = () => {
     if (!branchId) return;
-    router.push({ pathname: "/branch/[id]", params: sem ? { id: branchId, sem } : { id: branchId } });
+    router.push(branchPath(branchId, sem || null) as any);
   };
 
   const selectStyle: React.CSSProperties = {
@@ -141,6 +148,32 @@ export function WebHome() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.pageContent}>
       <View style={styles.container}>
+        <PageHead
+          title="RGPV Resources – RGPV syllabus and previous year papers"
+          description="Free RGPV B.Tech previous year question papers, unit-wise syllabus, important questions and short notes for every branch and semester 1 to 8."
+        />
+        {lastRead && (
+          <Pressable onPress={() => reopenLastRead(lastRead)} style={({ hovered }: any) => [styles.resume, hovered && styles.rowHover]}>
+            <View style={styles.paperIcon}>
+              <Feather name="rotate-ccw" size={17} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.resumeLabel}>Continue where you left off</Text>
+              <Text style={styles.paperTitle} numberOfLines={1}>{lastRead.title}</Text>
+            </View>
+            <Text style={styles.seeAll}>Open →</Text>
+            <Pressable
+              onPress={(e: any) => {
+                e?.stopPropagation?.();
+                setLastRead(null);
+              }}
+              hitSlop={8}
+              accessibilityLabel="Hide"
+            >
+              <Feather name="x" size={16} color={colors.textMuted} />
+            </Pressable>
+          </Pressable>
+        )}
         {/* Hero with branch and semester picker */}
         <View style={[styles.hero, wide && { flexDirection: "row", alignItems: "center" }]}>
           <View style={[styles.heroLeft, wide && { flex: 1.15 }]}>
@@ -229,7 +262,7 @@ export function WebHome() {
               <Text style={styles.h2}>Recently added papers</Text>
               <Text style={styles.sectionSub}>{latestAdded ? `Updated ${latestAdded}` : "The newest papers on the site"}</Text>
             </View>
-            <Pressable onPress={() => router.push("/search")}>
+            <Pressable onPress={() => router.push("/rgpv/subjects")}>
               <Text style={styles.seeAll}>All subjects →</Text>
             </Pressable>
           </View>
@@ -259,7 +292,7 @@ export function WebHome() {
               {branches.map((b) => (
                 <Pressable
                   key={b.id}
-                  onPress={() => router.push({ pathname: "/branch/[id]", params: { id: b.id } })}
+                  onPress={() => router.push(branchPath(b.id) as any)}
                   style={({ hovered }: any) => [styles.branchCard, hovered && { borderColor: colors.primary }]}
                 >
                   <View style={[styles.branchIcon, { backgroundColor: b.color + "1F" }]}>
@@ -321,7 +354,20 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     page: { flex: 1, backgroundColor: colors.background },
     pageContent: { paddingHorizontal: 20 },
     container: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH - 40, alignSelf: "center" },
-    hero: { paddingTop: 48, paddingBottom: 24, gap: 40 },
+    hero: { paddingTop: 40, paddingBottom: 24, gap: 40 },
+    resume: {
+      marginTop: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.primary + "55",
+      backgroundColor: colors.primary + "12",
+    },
+    resumeLabel: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.primary, marginBottom: 2 },
     heroLeft: { gap: 18 },
     eyebrow: {
       flexDirection: "row",

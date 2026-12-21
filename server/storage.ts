@@ -374,6 +374,24 @@ export const storage = {
       .set({ ...data, subjectId, paperId, updatedAt: now() });
   },
 
+  async getPaperExtractsForSubject(subjectId: string) {
+    const snap = await db.collection("pyqPaperExtracts").where("subjectId", "==", subjectId).get();
+    return snap.docs.map((d) => d.data());
+  },
+
+  // Short notes for one syllabus unit (website "Unit notes" pages), generated once and cached.
+  async getUnitNotes(subjectId: string, unitNumber: number) {
+    const doc = await db.collection("unitNotes").doc(`${subjectId}__${unitNumber}`).get();
+    return toDoc(doc);
+  },
+
+  async saveUnitNotes(subjectId: string, unitNumber: number, data: any) {
+    const ref = db.collection("unitNotes").doc(`${subjectId}__${unitNumber}`);
+    const payload = { ...data, subjectId, unitNumber, updatedAt: now() };
+    await ref.set(payload);
+    return payload;
+  },
+
   async getAnalytics(subjectId: string) {
     const doc = await db.collection("pyqAnalytics").doc(subjectId).get();
     return toDoc(doc);
