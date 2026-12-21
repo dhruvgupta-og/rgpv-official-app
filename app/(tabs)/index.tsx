@@ -14,6 +14,7 @@ import { ensureProfileComplete } from "@/lib/profile-guard";
 import { auth } from "@/lib/firebase-client";
 import { fetchMyProfile } from "@/lib/remote-profile";
 import { getStoredProfile } from "@/lib/profile-storage";
+import { WebHome } from "@/components/web/WebHome";
 
 function getFirstName(fullName?: string | null) {
   const cleaned = (fullName || "").trim();
@@ -119,6 +120,12 @@ function RecentPaperCard({ paper, subject }: { paper: Paper; subject?: Subject }
 }
 
 export default function HomeScreen() {
+  // The website has its own portal-style home page; the phone app keeps this one.
+  if (Platform.OS === "web") return <WebHome />;
+  return <AppHomeScreen />;
+}
+
+function AppHomeScreen() {
   const insets = useSafeAreaInsets();
   const webTopInset = Platform.OS === "web" ? 12 : 0;
   const { colors, toggle, mode } = useTheme();
