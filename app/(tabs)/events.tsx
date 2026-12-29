@@ -272,7 +272,7 @@ export default function EventsScreen() {
                               disabled={registerMutation.isPending}
                             >
                               {registerMutation.isPending
-                                ? <ActivityIndicator color="#fff" />
+                                ? <ActivityIndicator color={colors.onPrimary} />
                                 : <Text style={styles.btnText}>Register Now</Text>}
                             </TouchableOpacity>
                           </>
@@ -283,7 +283,7 @@ export default function EventsScreen() {
                             disabled={registerMutation.isPending}
                           >
                             {registerMutation.isPending
-                              ? <ActivityIndicator color="#fff" />
+                              ? <ActivityIndicator color={colors.onPrimary} />
                               : <Text style={styles.btnText}>Register</Text>}
                           </TouchableOpacity>
                         )}
@@ -331,7 +331,7 @@ function makeStyles(colors: any) {
     inputLabel: { fontFamily: 'Inter_500Medium', fontSize: 13, color: colors.textSecondary, marginBottom: 6 },
     input: { backgroundColor: colors.backgroundLight, borderRadius: 10, borderWidth: 1, borderColor: colors.cardBorder, padding: 12, color: colors.text, fontFamily: 'Inter_400Regular', fontSize: 14 },
     btn: { backgroundColor: colors.primary, borderRadius: 12, padding: 14, alignItems: 'center' },
-    btnText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: '#fff' },
+    btnText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: colors.onPrimary },
     successBox: { alignItems: 'center', paddingVertical: 40 },
     posterWrap: { width: '100%', aspectRatio: 16/9, borderRadius: 12, overflow: 'hidden', marginBottom: 16, backgroundColor: colors.backgroundLight },
     poster: { width: '100%', height: '100%' },

@@ -30,11 +30,9 @@ export function PageHead({ title, description }: { title: string; description?: 
 export function WebPage({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingHorizontal: 20 }}>
-      <View style={{ width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH - 40, alignSelf: "center", paddingTop: 24 }}>
-        {children}
-        <WebFooter />
-      </View>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH, alignSelf: "center", paddingHorizontal: 20, paddingTop: 28, flexGrow: 1 }}>{children}</View>
+      <WebFooter band />
     </ScrollView>
   );
 }
@@ -105,9 +103,9 @@ export function ShareButtons({ title }: { title: string }) {
 export function SectionHeading({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginTop: 36, marginBottom: 14 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginTop: 48, marginBottom: 18 }}>
       <View style={{ flexShrink: 1 }}>
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3, color: colors.text }}>{title}</Text>
+        <Text style={{ fontFamily: "Figtree_800ExtraBold", fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: colors.text }}>{title}</Text>
         {subtitle ? <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted, marginTop: 4 }}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -121,7 +119,7 @@ export function Pill({ label, tone = "primary" }: { label: string; tone?: "prima
     tone === "accent" ? colors.accent : tone === "warning" ? colors.warning : tone === "danger" ? colors.danger : tone === "muted" ? colors.textMuted : colors.primary;
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + "1F", alignSelf: "flex-start" }}>
-      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, letterSpacing: 0.3, color }}>{label}</Text>
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color }}>{label}</Text>
     </View>
   );
 }
@@ -130,7 +128,7 @@ export function Pill({ label, tone = "primary" }: { label: string; tone?: "prima
 export function StateBox({ icon, title, body, action }: { icon: any; title: string; body?: string; action?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center", paddingVertical: 48, paddingHorizontal: 20, gap: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.card }}>
+    <View style={{ alignItems: "center", paddingVertical: 48, paddingHorizontal: 20, gap: 8, borderRadius: 16, backgroundColor: colors.card }}>
       <Feather name={icon} size={30} color={colors.textMuted} />
       <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.text, textAlign: "center" }}>{title}</Text>
       {body ? <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted, textAlign: "center", maxWidth: 520 }}>{body}</Text> : null}
@@ -150,7 +148,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       flexDirection: "row",
       alignItems: "center",
       gap: 7,
-      height: 36,
+      height: 44,
       paddingHorizontal: 12,
       borderRadius: 9,
       borderWidth: 1,
@@ -164,23 +162,23 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      height: 40,
+      height: 44,
       paddingHorizontal: 16,
       borderRadius: 10,
       backgroundColor: colors.primary,
     },
-    primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" },
+    primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.onPrimary },
     card: {
-      borderRadius: 14,
+      borderRadius: 16,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.card,
       backgroundColor: colors.card,
     },
-    h1: { fontFamily: "Inter_700Bold", fontSize: 32, lineHeight: 40, letterSpacing: -0.6, color: colors.text },
-    lead: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 22, color: colors.textSecondary },
-    body: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 21, color: colors.textSecondary },
-    strong: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
-    muted: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted },
+    h1: { fontFamily: "Figtree_800ExtraBold", fontSize: 42, lineHeight: 46, letterSpacing: -1, color: colors.text },
+    lead: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 26, color: colors.textSecondary },
+    body: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 23, color: colors.textSecondary },
+    strong: { fontFamily: "Inter_700Bold", fontSize: 17, color: colors.text },
+    muted: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
     link: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
     row: {
       flexDirection: "row",

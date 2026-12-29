@@ -175,7 +175,7 @@ export function WebPdfPage({
             </Pressable>
             <a href={url} target="_blank" rel="noopener" download style={{ textDecoration: "none" }}>
               <View style={styles.primaryBtn}>
-                <Ionicons name="download-outline" size={16} color="#fff" />
+                <Ionicons name="download-outline" size={16} color={colors.onPrimary} />
                 <Text style={styles.primaryText}>Download</Text>
               </View>
             </a>
@@ -220,14 +220,14 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       alignItems: "center",
       justifyContent: "center",
     },
-    eyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", color: colors.textMuted },
-    title: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3, color: colors.text, marginTop: 2 },
+    eyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.textMuted },
+    title: { fontFamily: "Figtree_800ExtraBold", fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.text, marginTop: 2 },
     actions: { flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
     secondaryBtn: {
       flexDirection: "row",
       alignItems: "center",
       gap: 7,
-      height: 36,
+      height: 44,
       paddingHorizontal: 12,
       borderRadius: 9,
       borderWidth: 1,
@@ -235,8 +235,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       backgroundColor: colors.card,
     },
     secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 36, paddingHorizontal: 14, borderRadius: 9, backgroundColor: colors.primary },
-    primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" },
+    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: colors.primary },
+    primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.onPrimary },
     viewerCol: {
       flex: 1,
       minHeight: 480,
@@ -263,7 +263,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     empty: { flex: 1, alignItems: "center", justifyContent: "center" },
     emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textMuted },
     side: { gap: 4, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.card },
-    sideHeading: { fontFamily: "Inter_600SemiBold", fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", color: colors.textMuted, marginBottom: 4 },
+    sideHeading: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.textMuted, marginBottom: 4 },
     sideLink: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8 },
     sideLinkText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 14, color: colors.text },
     sideMeta: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textMuted },
