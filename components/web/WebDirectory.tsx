@@ -159,8 +159,8 @@ export function WebSemesters() {
                     onPress={() => router.push(branchPath(b.id, sem) as any)}
                     style={({ hovered }: any) => [s.card, { flexBasis: 220, flexGrow: 1, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }, hovered && { borderColor: colors.primary }]}
                   >
-                    <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: b.color + "1F" }}>
-                      <BranchIcon icon={b.icon} color={b.color} size={17} />
+                    <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary + "1A" }}>
+                      <BranchIcon icon={b.icon} color={colors.primary} size={17} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{b.shortName}</Text>

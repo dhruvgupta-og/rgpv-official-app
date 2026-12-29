@@ -7,7 +7,7 @@ import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { useBookmarks } from "@/lib/bookmarks";
-import { useTheme } from "@/lib/theme";
+import { branchTint, useTheme } from "@/lib/theme";
 import { WebFooter } from "@/components/web/WebFooter";
 import { PageHead } from "@/components/web/ui";
 import { branchPath, parseSemSlug, subjectPath } from "@shared/web-links";
@@ -267,7 +267,7 @@ export default function BranchScreen() {
               <SubjectCard
                 key={subject.id}
                 subject={subject}
-                branchColor={branch.color}
+                branchColor={branchTint(branch.color, colors)}
               />
             ))}
           </View>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect, router } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "@/lib/theme";
+import { branchTint, useTheme } from "@/lib/theme";
 import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { Feather } from "@expo/vector-icons";
@@ -419,13 +419,13 @@ export default function ProfileScreen() {
       ) : (
         <>
           <LinearGradient
-            colors={[selectedBranch?.color + "25" || colors.primary + "25", colors.background]}
+            colors={[branchTint(selectedBranch?.color, colors) + "25", colors.background]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.profileHeaderGradient}
           >
             <View style={styles.profileHeader}>
-              <View style={[styles.avatarCircle, { backgroundColor: selectedBranch?.color || colors.primary }]}>
+              <View style={[styles.avatarCircle, { backgroundColor: branchTint(selectedBranch?.color, colors) }]}>
                 <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
               </View>
               <View style={styles.profileInfo}>
@@ -481,11 +481,11 @@ export default function ProfileScreen() {
 
           <View style={styles.actionButtons}>
             <Pressable style={styles.primaryBtn} onPress={handleEditProfile}>
-              <Feather name="edit-2" size={16} color="white" />
+              <Feather name="edit-2" size={16} color={colors.onPrimary} />
               <Text style={styles.primaryBtnText}>Edit Profile</Text>
             </Pressable>
             <Pressable style={styles.deleteBtn} onPress={handleDeleteProfile} disabled={deleting}>
-              <Feather name="trash-2" size={16} color="white" />
+              <Feather name="trash-2" size={16} color={colors.onPrimary} />
               <Text style={styles.primaryBtnText}>{deleting ? "Deleting..." : "Delete Profile"}</Text>
             </Pressable>
           </View>
@@ -678,7 +678,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     primaryBtnText: {
       fontFamily: "Inter_600SemiBold",
-      color: "white",
+      color: colors.onPrimary,
     },
     grid: {
       flexDirection: "row",
@@ -735,7 +735,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.primary,
     },
     cardIconTextActive: {
-      color: "white",
+      color: colors.onPrimary,
     },
     cardText: {
       fontFamily: "Inter_600SemiBold",
@@ -773,7 +773,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.text,
     },
     semesterTextActive: {
-      color: "white",
+      color: colors.onPrimary,
     },
     // Profile Display Styles
     profileHeaderGradient: {
@@ -796,7 +796,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     avatarText: {
       fontFamily: "Inter_700Bold",
       fontSize: 32,
-      color: "white",
+      color: colors.onPrimary,
     },
     profileInfo: {
       alignItems: "center",

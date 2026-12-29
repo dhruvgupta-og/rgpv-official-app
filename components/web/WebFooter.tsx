@@ -6,9 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
 import type { Branch } from "@/lib/rgpv-data";
 import { branchPath } from "@shared/web-links";
+import { WEB_CONTENT_MAX_WIDTH } from "./WebHeader";
 
-/** Site footer with link columns, shown at the bottom of the website's pages. */
-export function WebFooter() {
+/** Site footer with link columns, shown at the bottom of the website's pages. `band` fills the window's width. */
+export function WebFooter({ band = false }: { band?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { data: branches = [] } = useQuery<Branch[]>({ queryKey: ["/api/branches"] });
@@ -20,15 +21,16 @@ export function WebFooter() {
   );
 
   return (
-    <View style={styles.footer}>
+    <View style={[styles.footer, band ? styles.footerBand : styles.footerInline]}>
+      <View style={styles.inner}>
       <View style={styles.columns}>
         <View style={[styles.col, styles.about]}>
           <View style={styles.logoRow}>
             <View style={styles.logoMark}>
-              <Ionicons name="school" size={16} color="#fff" />
+              <Ionicons name="document-text" size={16} color={colors.onPrimary} />
             </View>
             <Text style={styles.logoText}>
-              RGPV <Text style={{ color: colors.primary }}>Resources</Text>
+              RGPV Resources
             </Text>
           </View>
           <Text style={styles.aboutText}>
@@ -75,18 +77,17 @@ export function WebFooter() {
           This is not an official RGPV website. Papers and syllabus belong to their respective owners.
         </Text>
       </View>
+      </View>
     </View>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    footer: {
-      marginTop: 56,
-      paddingTop: 36,
-      borderTopWidth: 1,
-      borderTopColor: colors.cardBorder,
-    },
+    footer: { marginTop: 64, paddingTop: 48 },
+    footerBand: { backgroundColor: "#061C1E", paddingHorizontal: 20 },
+    footerInline: { borderTopWidth: 1, borderTopColor: colors.cardBorder },
+    inner: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH - 40, alignSelf: "center" },
     columns: { flexDirection: "row", flexWrap: "wrap", gap: 32 },
     col: { flexBasis: 150, flexGrow: 1, gap: 10 },
     about: { flexBasis: 280, flexGrow: 2 },
@@ -100,20 +101,18 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       justifyContent: "center",
     },
     logoText: { fontFamily: "Inter_700Bold", fontSize: 16, color: colors.text },
-    aboutText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 20, color: colors.textSecondary, maxWidth: 340 },
+    aboutText: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 22, color: colors.textSecondary, maxWidth: 340 },
     colTitle: {
       fontFamily: "Inter_600SemiBold",
-      fontSize: 12,
-      letterSpacing: 0.8,
-      textTransform: "uppercase",
-      color: colors.textMuted,
+      fontSize: 15,
+      color: colors.text,
       marginTop: 6,
     },
-    link: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textSecondary },
-    semRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    link: { fontFamily: "Inter_500Medium", fontSize: 15, lineHeight: 24, color: colors.textSecondary },
+    semRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
     semChip: {
-      width: 34,
-      height: 34,
+      width: 38,
+      height: 40,
       borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -131,6 +130,6 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       justifyContent: "space-between",
       gap: 8,
     },
-    bottomText: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textMuted },
+    bottomText: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted },
   });
 }

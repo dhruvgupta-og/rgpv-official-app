@@ -11,7 +11,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient, apiRequest } from "@/lib/query-client";
 import { BookmarksProvider } from "@/lib/bookmarks";
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
+import { useFonts } from "expo-font";
+import { appFonts } from "@/lib/app-fonts";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { auth, firebase } from "@/lib/firebase-client";
@@ -63,14 +64,22 @@ const useGoogleAuthRequest: typeof Google.useAuthRequest =
     ? (() => [null, null, async () => ({ type: "dismiss" })]) as unknown as typeof Google.useAuthRequest
     : Google.useAuthRequest;
 
-// The website gets a top bar (logo, Browse menus, profile) and keeps pages at a readable width.
+// Pages built for the website lay out their own full-width bands. Screens shared with the app
+// (branch, search, events, profile...) are kept at a readable width by the frame.
+function isFullWidthPage(pathname: string) {
+  if (pathname === "/" || pathname === "/rgpv/subjects" || pathname === "/rgpv/semesters") return true;
+  return /^\/rgpv\/[^/]+\/[^/]+\/[^/]+/.test(pathname) || pathname.startsWith("/subject/");
+}
+
+// The website gets a top bar (logo, Browse menus, profile).
 function WebFrame({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
+  const pathname = usePathname();
   if (Platform.OS !== "web") return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <WebHeader />
-      <View style={{ flex: 1, width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH, alignSelf: "center" }}>{children}</View>
+      <View style={{ flex: 1, width: "100%", maxWidth: isFullWidthPage(pathname) ? undefined : WEB_CONTENT_MAX_WIDTH, alignSelf: "center" }}>{children}</View>
     </View>
   );
 }
@@ -222,12 +231,7 @@ function AnalyticsListener() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
+  const [fontsLoaded] = useFonts(appFonts);
 
   useEffect(() => {
     if (fontsLoaded) {

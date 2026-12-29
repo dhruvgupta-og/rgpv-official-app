@@ -14,9 +14,9 @@ const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 type Menu = "branches" | "semesters" | "mobile" | null;
 
-/** The website's top bar: logo, Browse menus, links, theme toggle and profile. Web only. */
+/** The website's top bar: logo, Browse menus, links and profile. Web only. */
 export function WebHeader() {
-  const { colors, mode, toggle } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const compact = width < 860;
@@ -53,8 +53,8 @@ export function WebHeader() {
           onPress={() => go(branchPath(b.id))}
           style={({ hovered }: any) => [styles.dropdownItem, hovered && styles.dropdownItemHover]}
         >
-          <View style={[styles.dropdownIcon, { backgroundColor: b.color + "1F" }]}>
-            <BranchIcon icon={b.icon} color={b.color} size={16} />
+          <View style={[styles.dropdownIcon, { backgroundColor: colors.primary + "1A" }]}>
+            <BranchIcon icon={b.icon} color={colors.primary} size={16} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.dropdownTitle}>{b.shortName}</Text>
@@ -87,10 +87,10 @@ export function WebHeader() {
       <View style={styles.inner}>
         <Pressable onPress={() => go("/")} style={styles.logo} accessibilityRole="link" accessibilityLabel="RGPV Resources home">
           <View style={styles.logoMark}>
-            <Ionicons name="school" size={18} color="#fff" />
+            <Ionicons name="document-text" size={18} color={colors.onPrimary} />
           </View>
           <Text style={styles.logoText}>
-            RGPV <Text style={{ color: colors.primary }}>Resources</Text>
+            RGPV Resources
           </Text>
         </Pressable>
 
@@ -112,12 +112,9 @@ export function WebHeader() {
         )}
 
         <View style={styles.right}>
-          <Pressable onPress={toggle} style={styles.iconBtn} accessibilityLabel={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
-            <Ionicons name={mode === "dark" ? "sunny-outline" : "moon-outline"} size={18} color={colors.text} />
-          </Pressable>
           {!compact && (
             <Pressable onPress={() => go("/profile")} style={({ hovered }: any) => [styles.profileBtn, hovered && { opacity: 0.9 }]}>
-              <Ionicons name={user ? "person-circle-outline" : "logo-google"} size={16} color="#fff" />
+              <Ionicons name={user ? "person-circle-outline" : "logo-google"} size={16} color={colors.onPrimary} />
               <Text style={styles.profileBtnText}>{user ? firstName || "Profile" : "Sign in"}</Text>
             </Pressable>
           )}
@@ -169,14 +166,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     bar: {
       zIndex: 50,
       backgroundColor: colors.tabBar,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.cardBorder,
     },
     inner: {
       width: "100%",
       maxWidth: WEB_CONTENT_MAX_WIDTH,
       alignSelf: "center",
-      height: 64,
+      height: 72,
       paddingHorizontal: 20,
       flexDirection: "row",
       alignItems: "center",
@@ -202,12 +197,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderRadius: 8,
     },
     navLinkHover: { backgroundColor: colors.cardLight },
-    navLinkText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textSecondary },
-    navLinkTextActive: { color: colors.primary, fontFamily: "Inter_600SemiBold" },
+    navLinkText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
+    navLinkTextActive: { color: colors.primary },
     right: { flexDirection: "row", alignItems: "center", gap: 10, marginLeft: "auto" },
     iconBtn: {
-      width: 38,
-      height: 38,
+      width: 44,
+      height: 44,
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -219,15 +214,15 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      height: 38,
+      height: 44,
       paddingHorizontal: 16,
       borderRadius: 10,
       backgroundColor: colors.primary,
     },
-    profileBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" },
+    profileBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
     dropdownWrap: {
       position: "absolute",
-      top: 64,
+      top: 72,
       left: 0,
       right: 0,
       alignItems: "center",
@@ -249,9 +244,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     dropdownHeading: {
       fontFamily: "Inter_600SemiBold",
-      fontSize: 12,
-      letterSpacing: 0.8,
-      textTransform: "uppercase",
+      fontSize: 14,
       color: colors.textMuted,
       marginBottom: 10,
       paddingHorizontal: 4,
@@ -269,7 +262,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     dropdownItemHover: { backgroundColor: colors.cardLight },
     dropdownIcon: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
     dropdownTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.text },
-    dropdownSub: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textMuted },
+    dropdownSub: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted },
     semGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     semChip: {
       paddingHorizontal: 14,
@@ -284,7 +277,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     semChipText: { fontFamily: "Inter_500Medium", fontSize: 13, color: colors.text },
     mobilePanel: {
       position: "absolute",
-      top: 64,
+      top: 72,
       left: 0,
       right: 0,
       maxHeight: 560,

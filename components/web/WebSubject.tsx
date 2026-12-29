@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme";
 import { useBookmarks } from "@/lib/bookmarks";
@@ -26,6 +26,14 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
   const wide = width >= 860;
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const bookmarked = isBookmarked(subject.id);
+
+  // Links from the home page can open the page at its papers or syllabus (?section=syllabus).
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  useEffect(() => {
+    if (!section) return;
+    const timer = setTimeout(() => document.getElementById(`subject-${section}`)?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
+  }, [section, subject.id]);
 
   const papers = sortPapersNewest(visiblePapers(subject.papers));
   const units = [...(subject.syllabus || [])].sort((a, b) => a.unitNumber - b.unitNumber);
@@ -95,8 +103,8 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           </Text>
         </View>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          <Pressable onPress={() => router.push(midSemPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, { height: 36 }, hovered && { opacity: 0.9 }]}>
-            <Feather name="file-text" size={15} color="#fff" />
+          <Pressable onPress={() => router.push(midSemPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, hovered && { opacity: 0.9 }]}>
+            <Feather name="file-text" size={15} color={colors.onPrimary} />
             <Text style={s.primaryBtnText}>Mid Sem papers</Text>
           </Pressable>
           <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
@@ -126,6 +134,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
         ))}
       </View>
 
+      <View nativeID="subject-papers" />
       <SectionHeading title="Previous year papers" subtitle={papers.length ? `${papers.length} papers${yearRange ? `, ${yearRange}` : ""}` : undefined} />
       {papers.length === 0 ? (
         <StateBox icon="file-text" title="No papers yet" body="Papers for this subject will be added soon." />
@@ -152,6 +161,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
         </View>
       )}
 
+      <View nativeID="subject-syllabus" />
       <SectionHeading title="Syllabus" subtitle={units.length ? "Official RGPV syllabus, unit by unit" : undefined} />
       {units.length === 0 ? (
         <StateBox icon="layers" title="Syllabus coming soon" body="The unit-wise syllabus for this subject hasn't been added yet." />
@@ -160,7 +170,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           {units.map((u) => (
             <View key={u.id ?? u.unitNumber} style={[s.card, { padding: 18, gap: 10 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <Pill label={`UNIT ${u.unitNumber}`} />
+                <Pill label={`Unit ${u.unitNumber}`} />
                 <Text style={[s.strong, { flex: 1 }]}>{u.title}</Text>
                 <Pressable onPress={() => router.push(unitNotesPath(subject, u.unitNumber) as any)}>
                   <Text style={s.link}>Unit {u.unitNumber} notes →</Text>

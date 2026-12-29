@@ -7,7 +7,7 @@ import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import type { Subject, Branch } from "@/lib/rgpv-data";
 import { useBookmarks } from "@/lib/bookmarks";
-import { useTheme } from "@/lib/theme";
+import { branchTint, useTheme } from "@/lib/theme";
 import { subjectPath } from "@shared/web-links";
 
 function SubjectResultItem({ subject, branches }: { subject: Subject; branches: Branch[] }) {
@@ -36,8 +36,8 @@ function SubjectResultItem({ subject, branches }: { subject: Subject; branches: 
         { transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}
     >
-      <View style={[styles.resultBadge, { backgroundColor: (branch?.color || colors.primary) + '18' }]}>
-        <Text style={[styles.resultBadgeText, { color: branch?.color || colors.primary }]}>
+      <View style={[styles.resultBadge, { backgroundColor: branchTint(branch?.color, colors) + '18' }]}>
+        <Text style={[styles.resultBadgeText, { color: branchTint(branch?.color, colors) }]}>
           {branch?.shortName || subject.branchId?.toUpperCase()}
         </Text>
       </View>

@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Link, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
 import { getStoredProfile } from "@/lib/profile-storage";
 import type { Branch, Paper, Subject } from "@/lib/rgpv-data";
-import { BranchIcon } from "./branch-icon";
+import { importantQuestionsPath, predictedPaperPath, subjectPath, unitNotesPath } from "@shared/web-links";
+import { DeskScene } from "./DeskScene";
 import { WebFooter } from "./WebFooter";
 import { WEB_CONTENT_MAX_WIDTH } from "./WebHeader";
 import { examLabel, getLastRead, openPaper, reopenLastRead, type LastRead } from "./open-paper";
-import { branchPath } from "@shared/web-links";
 import { PageHead } from "./ui";
 
+const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
+const MAX_RESULTS = 12;
+const PICK_KEY = "rgpv_home_pick";
 const MONTHS: Record<string, number> = {
   Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12,
 };
@@ -25,326 +29,280 @@ function paperTime(p: Paper) {
   return Date.UTC(Number(p.year) || 0, (MONTHS[p.month] || 1) - 1);
 }
 
-function formatAdded(p: Paper) {
-  if (!p.createdAt) return null;
-  const d = new Date(p.createdAt);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-
-/** The website's home page, laid out like a study-material portal. The phone app keeps its own home. */
+/** The website's home page ("night desk"): search, branch and semester buttons, then the subjects. The phone app keeps its own home. */
 export function WebHome() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const wide = width >= 900;
-  const narrow = width < 640;
   const params = useLocalSearchParams<{ sem?: string }>();
 
   const { data: branches = [], isLoading: branchesLoading } = useQuery<Branch[]>({ queryKey: ["/api/branches"] });
-  const { data: subjects = [] } = useQuery<Subject[]>({ queryKey: ["/api/subjects"] });
+  const { data: subjects = [], isLoading: subjectsLoading } = useQuery<Subject[]>({ queryKey: ["/api/subjects"] });
   const { data: papers = [], isLoading: papersLoading } = useQuery<Paper[]>({ queryKey: ["/api/papers"] });
-  const { data: mostViewed = [] } = useQuery<Paper[]>({ queryKey: ["/api/papers?sort=views&limit=5"] });
+  const { data: mostViewed = [] } = useQuery<Paper[]>({ queryKey: ["/api/papers?sort=views&limit=6"] });
 
-  const [branchId, setBranchId] = useState("");
-  const [sem, setSem] = useState(params.sem || "");
-
+  const [pickedBranch, setPickedBranch] = useState("");
+  const [pickedSem, setPickedSem] = useState(0);
+  const [query, setQuery] = useState("");
+  const [planSubjectId, setPlanSubjectId] = useState("");
   const [lastRead, setLastRead] = useState<LastRead | null>(null);
+
   useEffect(() => {
     getLastRead().then(setLastRead);
   }, []);
 
-  // Start the picker on the student's own branch when their profile has one.
+  // Start on the branch and semester picked last time, or the branch in the student's profile.
   useEffect(() => {
-    getStoredProfile()
-      .then((p) => {
-        if (p?.branchId) setBranchId((cur) => cur || p.branchId);
-      })
-      .catch(() => {});
+    (async () => {
+      const saved = JSON.parse((await AsyncStorage.getItem(PICK_KEY)) || "null");
+      const branch = saved?.branch || (await getStoredProfile())?.branchId;
+      if (branch) setPickedBranch((cur) => cur || String(branch));
+      if (saved?.sem) setPickedSem((cur) => cur || Number(saved.sem));
+    })().catch(() => {});
   }, []);
+
+  // The header and footer link here with ?sem=N: select it and move down to the subjects.
   useEffect(() => {
-    if (params.sem) setSem(params.sem);
+    const n = Number(params.sem);
+    if (!SEMESTERS.includes(n)) return;
+    setPickedSem(n);
+    setQuery("");
+    const timer = setTimeout(() => document.getElementById("home-subjects")?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
   }, [params.sem]);
 
-  const subjectsById = useMemo(() => {
-    const map: Record<string, Subject> = {};
-    subjects.forEach((s) => (map[s.id] = s));
-    return map;
-  }, [subjects]);
-  const branchesById = useMemo(() => {
-    const map: Record<string, Branch> = {};
-    branches.forEach((b) => (map[b.id] = b));
-    return map;
-  }, [branches]);
+  const subjectsById = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
+  const branchesById = useMemo(() => new Map(branches.map((b) => [b.id, b])), [branches]);
+
+  const branch = branchesById.get(pickedBranch) || branchesById.get("cse") || branches[0];
+  const branchSubjects = subjects.filter((s) => s.branchId === branch?.id);
+  const sem = pickedSem || SEMESTERS.find((n) => branchSubjects.some((s) => Number(s.semester) === n)) || 1;
+  const semSubjects = branchSubjects.filter((s) => Number(s.semester) === sem).sort((a, b) => a.code.localeCompare(b.code));
+
+  const q = query.trim().toLowerCase();
+  const matches = q ? subjects.filter((s) => `${s.code} ${s.name}`.toLowerCase().includes(q)) : semSubjects;
+  const shown = q ? matches.slice(0, MAX_RESULTS) : matches;
+  const planSubject = shown.find((s) => s.id === planSubjectId) || shown[0];
+
+  const pick = (nextBranch: string, nextSem: number) => {
+    setPickedBranch(nextBranch);
+    setPickedSem(nextSem);
+    setQuery("");
+    AsyncStorage.setItem(PICK_KEY, JSON.stringify({ branch: nextBranch, sem: nextSem })).catch(() => {});
+  };
 
   const visiblePapers = papers.filter((p) => p.examType?.toLowerCase() !== "back");
   const recent = [...visiblePapers].sort((a, b) => paperTime(b) - paperTime(a)).slice(0, 6);
-  const popular = mostViewed.filter((p) => p.examType?.toLowerCase() !== "back").slice(0, 5);
-  const latestAdded = recent[0] ? formatAdded(recent[0]) : null;
-  const syllabusCount = subjects.filter((s) => (s.syllabus?.length ?? 0) > 0).length || subjects.length;
+  const popular = mostViewed.filter((p) => p.examType?.toLowerCase() !== "back").slice(0, 6);
 
-  const showSubjects = () => {
-    if (!branchId) return;
-    router.push(branchPath(branchId, sem || null) as any);
-  };
+  const choice = (key: string | number, label: string, accessibilityLabel: string, active: boolean, onPress: () => void) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      aria-pressed={active}
+      style={({ hovered }: any) => [styles.choice, hovered && styles.choiceHover, active && styles.choiceActive]}
+    >
+      <Text style={[styles.choiceText, active && styles.choiceTextActive]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
 
-  const selectStyle: React.CSSProperties = {
-    width: "100%",
-    height: 46,
-    borderRadius: 10,
-    border: `1px solid ${colors.cardBorder}`,
-    background: colors.backgroundLight,
-    color: colors.text,
-    fontFamily: "Inter_500Medium, system-ui, sans-serif",
-    fontSize: 15,
-    padding: "0 12px",
-    outline: "none",
-    cursor: "pointer",
-  };
-
-  const paperRow = (p: Paper, i: number, list: Paper[]) => {
-    const subject = subjectsById[p.subjectId];
-    const branch = subject ? branchesById[subject.branchId] : undefined;
-    const added = formatAdded(p);
-    const type = examLabel(p.examType);
+  const paperRow = (p: Paper) => {
+    const subject = subjectsById.get(p.subjectId);
+    const paperBranch = subject ? branchesById.get(subject.branchId) : undefined;
     return (
       <Pressable
-        key={`${p.id}-${i}`}
+        key={p.id}
         onPress={() => openPaper(p, subject)}
-        style={({ hovered }: any) => [styles.paperRow, i === list.length - 1 && { borderBottomWidth: 0 }, hovered && styles.rowHover]}
+        accessibilityRole="link"
+        style={({ hovered }: any) => [styles.paperRow, hovered && { borderBottomColor: colors.primary }]}
       >
-        <View style={styles.paperIcon}>
-          <Feather name="file-text" size={18} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={styles.paperTitle} numberOfLines={1}>
-            {subject ? `${subject.code} ${subject.name}` : p.subjectId}
-          </Text>
-          <Text style={styles.paperMeta} numberOfLines={1}>
-            {[branch?.shortName, subject ? `Sem ${subject.semester}` : null, `${p.month} ${p.year}`, type].filter(Boolean).join(" · ")}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.paperTitle}>{subject ? subject.name : p.subjectId}</Text>
+          <Text style={styles.paperMeta}>
+            {[subject?.code, paperBranch && `${paperBranch.shortName} sem ${subject?.semester}`, examLabel(p.examType)].filter(Boolean).join(", ")}
           </Text>
         </View>
-        {added && !narrow && <Text style={styles.paperDate}>{added}</Text>}
-        {narrow ? (
-          <Feather name={p.pdfPath ? "chevron-right" : "clock"} size={18} color={colors.textMuted} />
-        ) : (
-          <View style={styles.openPill}>
-            <Text style={styles.openPillText}>{p.pdfPath ? "Open PDF" : "Soon"}</Text>
-          </View>
-        )}
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={styles.paperWhen}>{p.month} {p.year}</Text>
+          {!p.pdfPath && <Text style={styles.paperMeta}>Coming soon</Text>}
+        </View>
       </Pressable>
     );
   };
 
-  const tiles = [
-    { icon: "file-text" as const, title: "Previous year papers", body: `${visiblePapers.length.toLocaleString("en-IN")} papers from RGPV exams, opened right in your browser.` },
-    { icon: "book-open" as const, title: "Unit-wise syllabus", body: `Official syllabus for ${syllabusCount.toLocaleString("en-IN")} subjects, split unit by unit.` },
-    { icon: "layers" as const, title: "Branch and semester pages", body: `${branches.length} branches, semesters 1 to 8, every subject in one place.` },
-    { icon: "trending-up" as const, title: "Important topics", body: "Topics that keep coming back in past papers, ranked on each subject page." },
-    { icon: "play-circle" as const, title: "Video lectures", body: "Hand-picked lecture videos linked from each subject." },
-    { icon: "bookmark" as const, title: "Bookmarks", body: "Save the subjects you study and find them again fast." },
+  const plan = [
+    { title: "Read the short notes", body: "Quick revision notes, one unit at a time.", link: "Open notes", href: planSubject && unitNotesPath(planSubject, 1) },
+    { title: "Learn the repeated topics", body: "Important questions, ranked by how often they were asked.", link: "See questions", href: planSubject && importantQuestionsPath(planSubject) },
+    { title: "Try the predicted paper", body: "Built from the questions that came up most in past papers.", link: "Open paper", href: planSubject && predictedPaperPath(planSubject) },
   ];
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.pageContent}>
-      <View style={styles.container}>
-        <PageHead
-          title="RGPV Resources – RGPV syllabus and previous year papers"
-          description="Free RGPV B.Tech previous year question papers, unit-wise syllabus, important questions and short notes for every branch and semester 1 to 8."
-        />
-        {lastRead && (
-          <Pressable onPress={() => reopenLastRead(lastRead)} style={({ hovered }: any) => [styles.resume, hovered && styles.rowHover]}>
-            <View style={styles.paperIcon}>
-              <Feather name="rotate-ccw" size={17} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.resumeLabel}>Continue where you left off</Text>
-              <Text style={styles.paperTitle} numberOfLines={1}>{lastRead.title}</Text>
-            </View>
-            <Text style={styles.seeAll}>Open →</Text>
-            <Pressable
-              onPress={(e: any) => {
-                e?.stopPropagation?.();
-                setLastRead(null);
-              }}
-              hitSlop={8}
-              accessibilityLabel="Hide"
-            >
-              <Feather name="x" size={16} color={colors.textMuted} />
-            </Pressable>
-          </Pressable>
-        )}
-        {/* Hero with branch and semester picker */}
-        <View style={[styles.hero, wide && { flexDirection: "row", alignItems: "center" }]}>
-          <View style={[styles.heroLeft, wide && { flex: 1.15 }]}>
-            <View style={styles.eyebrow}>
-              <View style={styles.eyebrowDot} />
-              <Text style={styles.eyebrowText}>B.Tech · Semester 1 to 8</Text>
-            </View>
-            <Text style={[styles.h1, !wide && { fontSize: 34, lineHeight: 42 }]}>RGPV syllabus and previous year papers</Text>
-            <Text style={styles.lead}>Free to read. Pick your branch and semester to see every subject, its syllabus and past papers.</Text>
+    <ScrollView style={styles.page} contentContainerStyle={{ flexGrow: 1 }}>
+      <PageHead
+        title="RGPV Resources – RGPV syllabus and previous year papers"
+        description="Free RGPV B.Tech previous year question papers, unit-wise syllabus, important questions and short notes for every branch and semester 1 to 8."
+      />
 
-            <View style={styles.picker}>
-              <View style={[styles.pickerRow, !wide && width < 560 && { flexDirection: "column" }]}>
-                <View style={styles.pickerField}>
-                  <Text style={styles.pickerLabel}>Branch</Text>
-                  <select value={branchId} onChange={(e) => setBranchId(e.target.value)} style={selectStyle} aria-label="Branch">
-                    <option value="">Choose branch</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.shortName} · {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </View>
-                <View style={styles.pickerField}>
-                  <Text style={styles.pickerLabel}>Semester</Text>
-                  <select value={sem} onChange={(e) => setSem(e.target.value)} style={selectStyle} aria-label="Semester">
-                    <option value="">All semesters</option>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={String(s)}>
-                        Semester {s}
-                      </option>
-                    ))}
-                  </select>
-                </View>
-              </View>
-              <Pressable
-                onPress={showSubjects}
-                disabled={!branchId}
-                style={({ hovered }: any) => [styles.cta, !branchId && { opacity: 0.5 }, hovered && branchId && { backgroundColor: colors.primaryDark }]}
-              >
-                <Text style={styles.ctaText}>Show subjects</Text>
-                <Feather name="arrow-right" size={18} color="#fff" />
+      {/* Search over the desk */}
+      <View style={styles.hero}>
+        <View style={styles.heroInner}>
+          <Text role="heading" aria-level={1} style={[styles.h1, !wide && { fontSize: 40, lineHeight: 42 }]}>Exam tomorrow?{"\n"}Start here.</Text>
+          <Text style={styles.lead}>RGPV papers, syllabus and short notes, free to read.</Text>
+          <View style={styles.search}>
+            <Feather name="search" size={22} color="#47635F" />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={() => document.getElementById("home-subjects")?.scrollIntoView()}
+              placeholder="Name or code, like CS-402"
+              placeholderTextColor="#5A736F"
+              accessibilityLabel="Find a subject"
+              autoCorrect={false}
+              autoCapitalize="none"
+              style={styles.searchInput as any}
+            />
+            {query ? (
+              <Pressable onPress={() => setQuery("")} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+                <Feather name="x" size={22} color="#47635F" />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+        {/* While searching, the picture and pickers step aside so results sit right under the box. */}
+        {!q && <DeskScene />}
+      </View>
+
+      <View style={styles.band}>
+        <View style={styles.inner}>
+          {lastRead && !q && (
+            <View style={styles.resume}>
+              <Pressable onPress={() => reopenLastRead(lastRead)} accessibilityRole="link" style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.paperMeta}>Continue where you left off</Text>
+                <Text style={styles.paperTitle} numberOfLines={2}>{lastRead.title}</Text>
+              </Pressable>
+              <Pressable onPress={() => setLastRead(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Hide">
+                <Feather name="x" size={18} color={colors.textMuted} />
               </Pressable>
             </View>
-          </View>
+          )}
 
-          {/* Preview of what a student gets */}
-          <View style={[styles.preview, wide && { flex: 1 }]}>
-            <View style={styles.statsRow}>
-              {[
-                { n: branches.length, l: "Branches" },
-                { n: subjects.length, l: "Subjects" },
-                { n: visiblePapers.length, l: "Papers" },
-              ].map((s) => (
-                <View key={s.l} style={styles.stat}>
-                  <Text style={styles.statNum}>{s.n.toLocaleString("en-IN")}</Text>
-                  <Text style={styles.statLabel}>{s.l}</Text>
-                </View>
-              ))}
-            </View>
-            {recent.slice(0, 2).map((p) => {
-              const subject = subjectsById[p.subjectId];
-              const branch = subject ? branchesById[subject.branchId] : undefined;
-              return (
-                <Pressable key={`pv-${p.id}`} onPress={() => openPaper(p, subject)} style={({ hovered }: any) => [styles.previewCard, hovered && styles.rowHover]}>
-                  <View style={styles.previewTag}>
-                    <Text style={styles.previewTagText}>{subject?.code || "PAPER"}</Text>
-                  </View>
-                  <Text style={styles.previewTitle} numberOfLines={1}>
-                    {subject ? subject.name : p.subjectId}
-                  </Text>
-                  <Text style={styles.previewMeta}>
-                    Previous year paper · {p.month} {p.year}
-                    {branch ? ` · ${branch.shortName} Sem ${subject?.semester}` : ""}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Recently added papers */}
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <View>
-              <Text style={styles.h2}>Recently added papers</Text>
-              <Text style={styles.sectionSub}>{latestAdded ? `Updated ${latestAdded}` : "The newest papers on the site"}</Text>
-            </View>
-            <Pressable onPress={() => router.push("/rgpv/subjects")}>
-              <Text style={styles.seeAll}>All subjects →</Text>
-            </Pressable>
-          </View>
-          <View style={styles.listCard}>
-            {papersLoading ? (
-              <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
-            ) : recent.length === 0 ? (
-              <Text style={styles.empty}>No papers yet.</Text>
-            ) : (
-              recent.map(paperRow)
-            )}
-          </View>
-        </View>
-
-        {/* Browse by branch */}
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <View>
-              <Text style={styles.h2}>Browse by branch</Text>
-              <Text style={styles.sectionSub}>Every subject for semesters 1 to 8</Text>
-            </View>
-          </View>
-          {branchesLoading ? (
+          {q ? null : branchesLoading ? (
             <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
           ) : (
-            <View style={styles.grid}>
-              {branches.map((b) => (
-                <Pressable
-                  key={b.id}
-                  onPress={() => router.push(branchPath(b.id) as any)}
-                  style={({ hovered }: any) => [styles.branchCard, hovered && { borderColor: colors.primary }]}
-                >
-                  <View style={[styles.branchIcon, { backgroundColor: b.color + "1F" }]}>
-                    <BranchIcon icon={b.icon} color={b.color} />
+            <View style={[styles.pickers, wide && { flexDirection: "row" }]}>
+              <View style={wide && { flex: 1 }}>
+                <Text style={styles.label}>Branch</Text>
+                <View style={styles.choices as any}>
+                  {branches.map((b) => choice(b.id, b.shortName, b.name, b.id === branch?.id, () => pick(b.id, sem)))}
+                </View>
+              </View>
+              <View style={wide && { flex: 1 }}>
+                <Text style={styles.label}>Semester</Text>
+                <View style={styles.choices as any}>
+                  {SEMESTERS.map((n) => choice(n, String(n), `Semester ${n}`, n === sem, () => branch && pick(branch.id, n)))}
+                </View>
+              </View>
+            </View>
+          )}
+
+          <View nativeID="home-subjects" style={[styles.sectionHead, !!q && { paddingTop: 0 }]}>
+            <Text role="heading" aria-level={2} style={styles.h2}>{q ? "Search results" : `${branch?.shortName || ""} semester ${sem}`}</Text>
+            <Link href="/rgpv/subjects" style={styles.link}>All subjects</Link>
+          </View>
+          {subjectsLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
+          ) : shown.length === 0 ? (
+            <Text style={[styles.lead, { textAlign: "left" }]}>
+              {q ? "No subject matches that. Try the code printed on your paper, like CS-402." : "Subjects for this semester will be added soon."}
+            </Text>
+          ) : (
+            <View style={styles.cards}>
+              {shown.map((s) => (
+                <View key={s.id} style={styles.card}>
+                  <Text style={styles.cardCode}>
+                    {s.code}
+                    {q ? `, ${branchesById.get(s.branchId)?.shortName || s.branchId} sem ${s.semester}` : ""}
+                  </Text>
+                  <Link href={subjectPath(s) as any} style={styles.cardTitle}>{s.name}</Link>
+                  <View style={styles.cardLinks}>
+                    <Link href={`${subjectPath(s)}?section=papers` as any} style={styles.link}>Papers</Link>
+                    <Link href={`${subjectPath(s)}?section=syllabus` as any} style={styles.link}>Syllabus</Link>
+                    <Link href={unitNotesPath(s, 1) as any} style={styles.link}>Notes</Link>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.branchShort}>{b.shortName}</Text>
-                    <Text style={styles.branchName} numberOfLines={2}>{b.name}</Text>
-                  </View>
-                  <Feather name="chevron-right" size={18} color={colors.textMuted} />
-                </Pressable>
+                </View>
               ))}
             </View>
           )}
+          {matches.length > shown.length && (
+            <Text style={[styles.paperMeta, { marginTop: 16 }]}>Showing {shown.length} of {matches.length}. Type more to narrow it down.</Text>
+          )}
         </View>
-
-        {/* Most viewed */}
-        {popular.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <View>
-                <Text style={styles.h2}>Most viewed papers</Text>
-                <Text style={styles.sectionSub}>What other students are opening</Text>
-              </View>
-            </View>
-            <View style={styles.listCard}>{popular.map(paperRow)}</View>
-          </View>
-        )}
-
-        {/* What you can open */}
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <View>
-              <Text style={styles.h2}>What you can open</Text>
-              <Text style={styles.sectionSub}>Everything is free to read</Text>
-            </View>
-          </View>
-          <View style={styles.grid}>
-            {tiles.map((t) => (
-              <View key={t.title} style={styles.tile}>
-                <View style={styles.tileIcon}>
-                  <Feather name={t.icon} size={18} color={colors.primary} />
-                </View>
-                <Text style={styles.tileTitle}>{t.title}</Text>
-                <Text style={styles.tileBody}>{t.body}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <WebFooter />
       </View>
+
+      {planSubject && (
+        <View style={[styles.band, styles.plan]}>
+          <View style={styles.inner}>
+            <View style={styles.planHead}>
+              <Text role="heading" aria-level={2} style={[styles.h2, { color: colors.background }]}>A one-night plan</Text>
+              <select
+                value={planSubject.id}
+                onChange={(e) => setPlanSubjectId(e.target.value)}
+                aria-label="Subject for the plan"
+                style={{
+                  height: 48,
+                  maxWidth: "100%",
+                  padding: "0 12px",
+                  border: "none",
+                  borderRadius: 10,
+                  background: colors.background,
+                  color: colors.text,
+                  fontFamily: "Inter_600SemiBold, system-ui, sans-serif",
+                  fontSize: 16,
+                  cursor: "pointer",
+                }}
+              >
+                {shown.map((s) => (
+                  <option key={s.id} value={s.id}>{s.code} {s.name}</option>
+                ))}
+              </select>
+            </View>
+            <View style={styles.planSteps}>
+              {plan.map((step) => (
+                <View key={step.title} style={styles.planStep}>
+                  <Text role="heading" aria-level={3} style={styles.planTitle}>{step.title}</Text>
+                  <Text style={styles.planBody}>{step.body}</Text>
+                  <Link href={step.href as any} style={[styles.link, { color: colors.background }]}>{step.link}</Link>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+      )}
+
+      <View style={styles.band}>
+        <View style={styles.inner}>
+          <Text role="heading" aria-level={2} style={styles.h2}>Newest papers</Text>
+          {papersLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
+          ) : recent.length === 0 ? (
+            <Text style={[styles.lead, { textAlign: "left" }]}>No papers yet.</Text>
+          ) : (
+            <View style={styles.paperGrid as any}>{recent.map(paperRow)}</View>
+          )}
+          {popular.length > 0 && (
+            <>
+              <Text role="heading" aria-level={2} style={[styles.h2, { marginTop: 56 }]}>Most viewed papers</Text>
+              <View style={styles.paperGrid as any}>{popular.map(paperRow)}</View>
+            </>
+          )}
+        </View>
+      </View>
+
+      <View style={{ flexGrow: 1 }} />
+      <WebFooter band />
     </ScrollView>
   );
 }
@@ -352,177 +310,50 @@ export function WebHome() {
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.background },
-    pageContent: { paddingHorizontal: 20 },
-    container: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH - 40, alignSelf: "center" },
-    hero: { paddingTop: 40, paddingBottom: 24, gap: 40 },
-    resume: {
-      marginTop: 20,
+    band: { paddingHorizontal: 20, paddingTop: 48 },
+    inner: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH - 40, alignSelf: "center" },
+    hero: { backgroundColor: colors.backgroundLight, overflow: "hidden" },
+    heroInner: { width: "100%", maxWidth: 800, alignSelf: "center", paddingHorizontal: 20, paddingTop: 36, paddingBottom: 16, gap: 14 },
+    h1: { fontFamily: "Figtree_800ExtraBold", fontSize: 62, lineHeight: 64, letterSpacing: -1.5, color: colors.text, textAlign: "center" },
+    h2: { fontFamily: "Figtree_800ExtraBold", fontSize: 36, lineHeight: 40, letterSpacing: -0.9, color: colors.text },
+    lead: { fontFamily: "Inter_400Regular", fontSize: 18, lineHeight: 26, color: colors.text, textAlign: "center" },
+    search: {
+      height: 64,
+      marginTop: 10,
+      paddingHorizontal: 20,
       flexDirection: "row",
       alignItems: "center",
-      gap: 14,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.primary + "55",
-      backgroundColor: colors.primary + "12",
-    },
-    resumeLabel: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.primary, marginBottom: 2 },
-    heroLeft: { gap: 18 },
-    eyebrow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      alignSelf: "flex-start",
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 999,
-      backgroundColor: colors.primary + "1A",
-      borderWidth: 1,
-      borderColor: colors.primary + "40",
-    },
-    eyebrowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
-    eyebrowText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.primary },
-    h1: { fontFamily: "Inter_700Bold", fontSize: 46, lineHeight: 54, letterSpacing: -1, color: colors.text },
-    lead: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 26, color: colors.textSecondary, maxWidth: 560 },
-    picker: {
-      marginTop: 8,
-      padding: 18,
-      gap: 14,
-      borderRadius: 16,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      maxWidth: 620,
-    },
-    pickerRow: { flexDirection: "row", gap: 12 },
-    pickerField: { flex: 1, gap: 6 },
-    pickerLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.textSecondary },
-    cta: {
-      height: 48,
-      borderRadius: 10,
-      backgroundColor: colors.primary,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-    },
-    ctaText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
-    preview: {
       gap: 12,
-      padding: 18,
-      borderRadius: 18,
-      backgroundColor: colors.backgroundLight,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    statsRow: { flexDirection: "row", gap: 10 },
-    stat: {
-      flex: 1,
-      padding: 14,
       borderRadius: 12,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
+      backgroundColor: "#FFFDF2",
     },
-    statNum: { fontFamily: "Inter_700Bold", fontSize: 24, color: colors.primary },
-    statLabel: { fontFamily: "Inter_500Medium", fontSize: 12, color: colors.textMuted, marginTop: 2 },
-    previewCard: {
-      padding: 16,
-      gap: 6,
-      borderRadius: 12,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    previewTag: {
-      alignSelf: "flex-start",
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 6,
-      backgroundColor: colors.accent + "22",
-    },
-    previewTagText: { fontFamily: "Inter_700Bold", fontSize: 11, color: colors.accent, letterSpacing: 0.5 },
-    previewTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
-    previewMeta: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted },
-    section: { marginTop: 40, gap: 16 },
-    sectionHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
-    h2: { fontFamily: "Inter_700Bold", fontSize: 24, letterSpacing: -0.4, color: colors.text },
-    sectionSub: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted, marginTop: 4 },
-    seeAll: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
-    listCard: {
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-      overflow: "hidden",
-    },
-    paperRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 14,
-      paddingHorizontal: 18,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.cardBorder,
-    },
-    rowHover: { backgroundColor: colors.cardLight },
-    paperIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
-      backgroundColor: colors.primary + "1A",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    paperTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
-    paperMeta: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted },
-    paperDate: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textMuted },
-    openPill: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: colors.primary + "55",
-    },
-    openPillText: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.primary },
-    empty: { padding: 24, textAlign: "center", fontFamily: "Inter_500Medium", color: colors.textMuted },
-    grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-    branchCard: {
-      flexBasis: 260,
-      flexGrow: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 14,
-      padding: 16,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-    },
-    branchIcon: { width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-    branchShort: { fontFamily: "Inter_700Bold", fontSize: 16, color: colors.text },
-    branchName: { fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textMuted, marginTop: 2 },
-    tile: {
-      flexBasis: 300,
-      flexGrow: 1,
-      gap: 8,
-      padding: 18,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-    },
-    tileIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: colors.primary + "1A",
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 4,
-    },
-    tileTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
-    tileBody: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+    searchInput: { flex: 1, minWidth: 0, height: 64, fontFamily: "Inter_500Medium", fontSize: 18, color: colors.onPrimary, outlineStyle: "none" } as any,
+    resume: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 32, paddingHorizontal: 20, paddingVertical: 16, borderRadius: 16, backgroundColor: colors.card },
+    pickers: { gap: 28 },
+    label: { fontFamily: "Inter_700Bold", fontSize: 16, color: colors.text, marginBottom: 10 },
+    choices: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 } as any,
+    choice: { height: 48, paddingHorizontal: 6, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
+    choiceHover: { backgroundColor: colors.cardLight },
+    choiceActive: { backgroundColor: colors.primary },
+    choiceText: { fontFamily: "Inter_700Bold", fontSize: 17, color: colors.text },
+    choiceTextActive: { color: colors.onPrimary },
+    sectionHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12, paddingTop: 48, marginBottom: 20 },
+    link: { fontFamily: "Inter_700Bold", fontSize: 16, lineHeight: 40, color: colors.text, textDecorationLine: "underline" },
+    cards: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+    card: { flexBasis: 300, flexGrow: 1, minHeight: 172, paddingHorizontal: 24, paddingTop: 22, paddingBottom: 12, borderRadius: 16, backgroundColor: colors.card },
+    cardCode: { fontFamily: "Inter_700Bold", fontSize: 15, color: colors.text },
+    cardTitle: { fontFamily: "Inter_700Bold", fontSize: 24, lineHeight: 28, letterSpacing: -0.4, color: colors.text, marginTop: 4, marginBottom: 16 },
+    cardLinks: { flexDirection: "row", gap: 22, marginTop: "auto" },
+    plan: { marginTop: 64, paddingTop: 56, paddingBottom: 56, backgroundColor: colors.accentDark },
+    planHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 28 },
+    planSteps: { flexDirection: "row", flexWrap: "wrap", gap: 32 },
+    planStep: { flexBasis: 250, flexGrow: 1, flexShrink: 1, paddingTop: 16, borderTopWidth: 3, borderTopColor: colors.background },
+    planTitle: { fontFamily: "Inter_700Bold", fontSize: 23, lineHeight: 28, color: colors.background },
+    planBody: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 24, color: colors.background, marginTop: 4 },
+    paperGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", columnGap: 40, marginTop: 10 } as any,
+    paperRow: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 76, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    paperTitle: { fontFamily: "Inter_700Bold", fontSize: 17, lineHeight: 22, color: colors.text },
+    paperMeta: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    paperWhen: { fontFamily: "Inter_700Bold", fontSize: 16, color: colors.primary },
   });
 }
