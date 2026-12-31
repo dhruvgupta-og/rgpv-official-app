@@ -62,21 +62,19 @@ export function WebPdfPage({
     <View style={[styles.side, wide ? { width: 300 } : { marginTop: 16 }]}>
       <Text style={styles.sideHeading}>More from {subject.code}</Text>
       {[
-        { icon: "layers" as const, label: "Syllabus and all papers", href: subjectPath(subject) },
-        { icon: "star" as const, label: "Important questions", href: importantQuestionsPath(subject) },
-        { icon: "target" as const, label: "Predicted paper", href: predictedPaperPath(subject) },
+        { label: "Syllabus and all papers", href: subjectPath(subject) },
+        { label: "Important questions", href: importantQuestionsPath(subject) },
+        { label: "Predicted paper", href: predictedPaperPath(subject) },
       ].map((l) => (
         <Pressable key={l.label} onPress={() => router.push(l.href as any)} style={({ hovered }: any) => [styles.sideLink, hovered && styles.hover]}>
-          <Feather name={l.icon} size={15} color={colors.primary} />
           <Text style={styles.sideLinkText}>{l.label}</Text>
         </Pressable>
       ))}
       {otherPapers.length > 0 && (
         <>
-          <Text style={[styles.sideHeading, { marginTop: 14 }]}>Other papers</Text>
+          <Text style={[styles.sideHeading, { marginTop: 24 }]}>Other papers</Text>
           {otherPapers.slice(0, 8).map((p) => (
             <Pressable key={p.id} onPress={() => openPaper(p, subject)} style={({ hovered }: any) => [styles.sideLink, hovered && styles.hover]}>
-              <Feather name="file-text" size={15} color={colors.textMuted} />
               <Text style={styles.sideLinkText}>
                 {p.month} {p.year}
               </Text>
@@ -87,9 +85,8 @@ export function WebPdfPage({
       )}
       {nextSubject && (
         <>
-          <Text style={[styles.sideHeading, { marginTop: 14 }]}>Next subject</Text>
+          <Text style={[styles.sideHeading, { marginTop: 24 }]}>Next subject</Text>
           <Pressable onPress={() => router.push(subjectPath(nextSubject) as any)} style={({ hovered }: any) => [styles.sideLink, hovered && styles.hover]}>
-            <Feather name="arrow-right" size={15} color={colors.primary} />
             <Text style={styles.sideLinkText} numberOfLines={2}>
               {nextSubject.code} {nextSubject.name}
             </Text>
@@ -157,11 +154,7 @@ export function WebPdfPage({
         </Pressable>
       )}
       <View style={styles.titleRow}>
-        <View style={styles.fileIcon}>
-          <Ionicons name="document-text-outline" size={22} color={colors.primary} />
-        </View>
         <View style={{ flex: 1, minWidth: 220 }}>
-          <Text style={styles.eyebrow}>Previous year paper</Text>
           <Text style={styles.title} numberOfLines={2}>
             {title}
           </Text>
@@ -170,12 +163,10 @@ export function WebPdfPage({
           <View style={styles.actions}>
             <ShareButtons title={`${title} – RGPV previous year paper`} />
             <Pressable onPress={() => window.open(url, "_blank", "noopener")} style={({ hovered }: any) => [styles.secondaryBtn, hovered && styles.hover]}>
-              <Ionicons name="open-outline" size={16} color={colors.text} />
               <Text style={styles.secondaryText}>New tab</Text>
             </Pressable>
             <a href={url} target="_blank" rel="noopener" download style={{ textDecoration: "none" }}>
               <View style={styles.primaryBtn}>
-                <Ionicons name="download-outline" size={16} color={colors.onPrimary} />
                 <Text style={styles.primaryText}>Download</Text>
               </View>
             </a>
@@ -207,40 +198,31 @@ export function WebPdfPage({
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 20 },
-    head: { paddingTop: 20, paddingBottom: 14, gap: 10 },
+    page: { flex: 1, width: "100%", maxWidth: 1360, alignSelf: "center", backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 20 },
+    head: { paddingTop: 20, paddingBottom: 14 },
     backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
     backText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" },
-    fileIcon: {
-      width: 46,
-      height: 46,
-      borderRadius: 12,
-      backgroundColor: colors.primary + "1A",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    eyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.textMuted },
-    title: { fontFamily: "Figtree_800ExtraBold", fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.text, marginTop: 2 },
-    actions: { flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
+    title: { fontFamily: "Inter_700Bold", fontSize: 24, lineHeight: 30, color: colors.text },
+    actions: { flexShrink: 1, flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
     secondaryBtn: {
       flexDirection: "row",
       alignItems: "center",
       gap: 7,
       height: 44,
       paddingHorizontal: 12,
-      borderRadius: 9,
+      borderRadius: 3,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.textMuted,
       backgroundColor: colors.card,
     },
-    secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: colors.primary },
-    primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.onPrimary },
+    secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
+    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 3, backgroundColor: colors.primary },
+    primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
     viewerCol: {
       flex: 1,
       minHeight: 480,
-      borderRadius: 14,
+      borderRadius: 3,
       borderWidth: 1,
       borderColor: colors.cardBorder,
       backgroundColor: colors.card,
@@ -255,17 +237,17 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderBottomWidth: 1,
       borderBottomColor: colors.cardBorder,
     },
-    toolBtn: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-    toolText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.text },
-    zoomText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.textSecondary, minWidth: 44, textAlign: "center" },
+    toolBtn: { width: 32, height: 32, borderRadius: 3, alignItems: "center", justifyContent: "center" },
+    toolText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
+    zoomText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.textSecondary, minWidth: 44, textAlign: "center" },
     hover: { backgroundColor: colors.cardLight },
     frame: { flex: 1, backgroundColor: colors.card },
     empty: { flex: 1, alignItems: "center", justifyContent: "center" },
     emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textMuted },
-    side: { gap: 4, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.card },
-    sideHeading: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.textMuted, marginBottom: 4 },
-    sideLink: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8 },
-    sideLinkText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 14, color: colors.text },
-    sideMeta: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textMuted },
+    side: { borderTopWidth: 2, borderTopColor: colors.text, paddingTop: 12 },
+    sideHeading: { fontFamily: "Inter_700Bold", fontSize: 17, color: colors.text, marginBottom: 4 },
+    sideLink: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    sideLinkText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 16, color: colors.primary, textDecorationLine: "underline" },
+    sideMeta: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
   });
 }

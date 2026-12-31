@@ -127,7 +127,7 @@ export default function EventsScreen() {
             >
               <View style={styles.cardTop}>
                 <Text style={styles.title}>{item.title}</Text>
-                <View style={[styles.tag, { backgroundColor: typeColor(item.type) + '20' }]}>
+                <View style={[styles.tag, Platform.OS !== "web" && { backgroundColor: typeColor(item.type) + '20' }]}>
                   <Text style={[styles.tagText, { color: typeColor(item.type) }]}>{item.type || 'Event'}</Text>
                 </View>
               </View>
@@ -162,7 +162,7 @@ export default function EventsScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />
+              {Platform.OS !== "web" && <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />}
               <Text style={styles.emptyTitle}>No events scheduled</Text>
               <Text style={styles.emptySubtext}>Upcoming college events will appear here</Text>
             </View>
@@ -301,7 +301,7 @@ export default function EventsScreen() {
 }
 
 function makeStyles(colors: any) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
     headerTitle: { fontFamily: "Inter_700Bold", fontSize: 26, color: colors.text },
@@ -336,4 +336,24 @@ function makeStyles(colors: any) {
     posterWrap: { width: '100%', aspectRatio: 16/9, borderRadius: 12, overflow: 'hidden', marginBottom: 16, backgroundColor: colors.backgroundLight },
     poster: { width: '100%', height: '100%' },
   });
+  if (Platform.OS !== "web") return styles;
+  // The website uses plain ruled rows and square fields in place of cards.
+  return { ...styles, ...StyleSheet.create({
+    header: { marginHorizontal: 20, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: colors.text },
+    headerTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
+    listContent: { paddingHorizontal: 20 },
+    card: { paddingVertical: 18, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    emptyState: { paddingTop: 24, gap: 4 },
+    emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
+    emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },
+    title: { fontFamily: "Inter_600SemiBold", fontSize: 18, color: colors.text, flex: 1 },
+    desc: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 24, color: colors.textSecondary },
+    tag: { backgroundColor: "transparent" },
+    tagText: { fontFamily: "Inter_500Medium", fontSize: 15 },
+    metaText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textMuted },
+    regStatus: { fontFamily: "Inter_500Medium", fontSize: 15 },
+    sheet: { width: "100%", maxWidth: 640, maxHeight: "90%", alignSelf: "center", backgroundColor: colors.card },
+    input: { height: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.textMuted, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
+    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 3, alignItems: "center", backgroundColor: colors.primary },
+  }) } as unknown as typeof styles;
 }

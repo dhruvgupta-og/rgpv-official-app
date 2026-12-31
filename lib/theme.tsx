@@ -7,10 +7,10 @@ export type ThemeMode = "dark" | "light";
 
 const THEME_KEY = "rgpv_theme_mode";
 
-// The website has one theme (night desk). Light and dark modes are for the phone app.
+// The website has one theme (white, dark text). Light and dark modes are for the phone app.
 const isWeb = Platform.OS === "web";
 
-/** A branch's own colour in the app. The website uses its accent instead, which stays readable on green. */
+/** A branch's own colour in the app. The website uses its accent instead, so pages keep to one colour. */
 export function branchTint(color: string | undefined, colors: typeof DarkColors) {
   return isWeb ? colors.accent : color || colors.primary;
 }
@@ -35,7 +35,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const mode: ThemeMode = isWeb ? "dark" : storedMode;
+  const mode: ThemeMode = isWeb ? "light" : storedMode;
 
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);

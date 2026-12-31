@@ -331,6 +331,9 @@ export default function ProfileScreen() {
     >
       {showForm ? (
         <>
+          {Platform.OS === "web" ? (
+            <Text style={styles.webTitle}>Your profile</Text>
+          ) : (
           <LinearGradient
             colors={[colors.primary + "20", colors.background]}
             start={{ x: 0, y: 0 }}
@@ -343,6 +346,7 @@ export default function ProfileScreen() {
               Tell us about yourself to keep your study profile ready
             </Text>
           </LinearGradient>
+          )}
 
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Select Your Branch</Text>
@@ -418,6 +422,9 @@ export default function ProfileScreen() {
         </>
       ) : (
         <>
+          {Platform.OS === "web" ? (
+            <Text style={styles.webTitle}>{name || "Your profile"}</Text>
+          ) : (
           <LinearGradient
             colors={[branchTint(selectedBranch?.color, colors) + "25", colors.background]}
             start={{ x: 0, y: 0 }}
@@ -435,6 +442,7 @@ export default function ProfileScreen() {
               </View>
             </View>
           </LinearGradient>
+          )}
 
           <View style={styles.detailsCard}>
             <View style={styles.detailRow}>
@@ -593,7 +601,8 @@ export default function ProfileScreen() {
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
+    webTitle: {},
     container: {
       paddingHorizontal: 20,
       backgroundColor: colors.background,
@@ -951,4 +960,43 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       gap: 14,
     },
   });
+  if (Platform.OS !== "web") return styles;
+  // The website uses plain ruled rows and square fields in place of cards.
+  return { ...styles, ...StyleSheet.create({
+    container: { paddingHorizontal: 20, backgroundColor: colors.background, flexGrow: 1, width: "100%", maxWidth: 760 },
+    webTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
+    card: { gap: 14, marginBottom: 24 },
+    sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18, color: colors.text, marginTop: 14 },
+    subText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textSecondary },
+    input: { height: 48, borderWidth: 1, borderColor: colors.textMuted, paddingHorizontal: 12, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    cardItem: { flexBasis: 300, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.textMuted, backgroundColor: colors.card },
+    cardItemActive: { borderColor: colors.primary, backgroundColor: colors.cardLight },
+    cardIcon: { width: 48 },
+    cardIconActive: { width: 48 },
+    cardIconText: { fontFamily: "Inter_700Bold", fontSize: 15, color: colors.text },
+    cardIconTextActive: { color: colors.primary },
+    cardText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: colors.text },
+    semesterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    semesterChip: { flexBasis: 70, flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.textMuted },
+    semesterText: { fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
+    primaryBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 46, paddingHorizontal: 20, borderRadius: 3, backgroundColor: colors.primary },
+    deleteBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 46, paddingHorizontal: 20, borderRadius: 3, backgroundColor: colors.danger },
+    primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.onPrimary },
+    detailsCard: { marginTop: 20, borderTopWidth: 2, borderTopColor: colors.text },
+    detailRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    detailIconBox: { display: "none" },
+    detailContent: { flex: 1, flexDirection: "row", flexWrap: "wrap" },
+    detailLabel: { width: 130, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textMuted },
+    detailValue: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
+    actionButtons: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 20 },
+    savedCard: { paddingTop: 12, gap: 12, marginTop: 28, borderTopWidth: 2, borderTopColor: colors.text },
+    downloadsCard: { paddingTop: 12, gap: 12, marginTop: 28, borderTopWidth: 2, borderTopColor: colors.text },
+    refreshChip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+    refreshChipText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.primary },
+    downloadsEmpty: { paddingVertical: 8 },
+    downloadIconBox: { display: "none" },
+    downloadTitle: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.text },
+    downloadMeta: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
+  }) } as unknown as typeof styles;
 }

@@ -56,12 +56,15 @@ web development against a separate backend.
   PDF viewer, instead of storing the file on the device.
 - Analytics ids are kept in `localStorage`, because `expo-secure-store` has no web version.
 
-## Website look (Dec 2026, "night desk")
+## Website look (Dec 2026)
 
-- The website has its own palette (`WebColors` in `constants/colors.ts`) and font (Figtree, `lib/app-fonts.web.ts`).
-  It has one dark theme and no light/dark switch. The phone app keeps its own colours, font and light/dark modes.
-- Text and icons on a `colors.primary` button use `colors.onPrimary`, because the website's primary colour is light.
-- The home page is `components/web/WebHome.tsx`; its picture is `components/web/DeskScene.tsx`.
+- White page, near-black text, one green for links and buttons, thin ruled lines. No cards, icon tiles or pictures.
+  Colours are `WebColors` in `constants/colors.ts`; the font is Libre Franklin (`lib/app-fonts.web.ts`).
+  The phone app keeps its own colours, font and light/dark modes.
+- Pages made only for the website use plain HTML tags with the `rr-` classes in `components/web/site-css.ts`.
+- `components/web/SubjectTable.tsx` is the main piece: one row per subject, and its papers open from the row.
+  The home page (also its search) and branch pages use it.
+- Text and icons on a `colors.primary` button use `colors.onPrimary`.
 
 ## Website pages (Dec 2026)
 

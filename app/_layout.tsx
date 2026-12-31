@@ -47,8 +47,11 @@ if (Platform.OS !== "web") Notifications.setNotificationHandler({
 });
 
 function RootLayoutNav() {
+  const { colors } = useTheme();
+  // On the website, short pages would otherwise show the navigator's grey behind them.
+  const contentStyle = Platform.OS === "web" ? { backgroundColor: colors.background } : undefined;
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back", headerShown: false }}>
+    <Stack screenOptions={{ headerBackTitle: "Back", headerShown: false, contentStyle }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="branch/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="subject/[id]" options={{ headerShown: false }} />
@@ -65,10 +68,9 @@ const useGoogleAuthRequest: typeof Google.useAuthRequest =
     : Google.useAuthRequest;
 
 // Pages built for the website lay out their own full-width bands. Screens shared with the app
-// (branch, search, events, profile...) are kept at a readable width by the frame.
+// (events, alerts, profile...) are kept at a readable width by the frame.
 function isFullWidthPage(pathname: string) {
-  if (pathname === "/" || pathname === "/rgpv/subjects" || pathname === "/rgpv/semesters") return true;
-  return /^\/rgpv\/[^/]+\/[^/]+\/[^/]+/.test(pathname) || pathname.startsWith("/subject/");
+  return pathname === "/" || pathname === "/search" || /^\/(rgpv|subject|branch)\//.test(pathname);
 }
 
 // The website gets a top bar (logo, Browse menus, profile).

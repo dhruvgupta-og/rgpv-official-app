@@ -1,16 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Feather } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "@/lib/theme";
 import { apiRequest, getApiUrl } from "@/lib/query-client";
 import { getViewerUrl } from "@/lib/pdf-viewer";
 import { ensureProfileComplete } from "@/lib/profile-guard";
 import type { Branch } from "@/lib/rgpv-data";
-import { branchPath, subjectPath } from "@shared/web-links";
-import { Breadcrumbs, PageHead, Pill, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
+import { branchPath, midSemPath, subjectPath } from "@shared/web-links";
+import { Breadcrumbs, PageHead, SectionHeading, ShareButtons, SiteLink, StateBox, WebPage, useWebStyles } from "./ui";
 import type { SubjectDetail } from "./subject-data";
 
 export type College = {
@@ -44,7 +43,7 @@ function openMidSemPaper(paper: MidSemPaper, subject: SubjectDetail, college?: C
     if (!ok || !paper.pdfPath) return;
     const pdfUrl = paper.pdfPath.startsWith("http") ? paper.pdfPath : getApiUrl() + paper.pdfPath.replace(/^\//, "");
     apiRequest("POST", `/api/midsem/${paper.id}/view`).catch(() => {});
-    const title = `${subject.code} ${subject.name} · Mid Sem ${paper.midNo} ${paper.year}${college ? ` · ${college.shortName || college.name}` : ""}`;
+    const title = `${subject.code} ${subject.name}, mid sem ${paper.midNo} ${paper.year}${college ? `, ${college.shortName || college.name}` : ""}`;
     router.push({ pathname: "/pdf-viewer", params: { url: encodeURIComponent(getViewerUrl(pdfUrl)), title: encodeURIComponent(title) } });
   });
 }
@@ -121,12 +120,9 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
           { label: "Mid sem" },
         ]}
       />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
-        <View style={{ flex: 1, minWidth: 260, gap: 8 }}>
-          <Pill label={`${subject.code} · MID SEM`} tone="accent" />
-          <Text style={s.h1}>{subject.name}: mid sem papers</Text>
-          <Text style={s.lead}>Mid sem papers are set by each college, so pick yours to see the right ones.</Text>
-        </View>
+      <h1>{subject.code} {subject.name}: mid sem papers</h1>
+      <p className="rr-sub">Each college sets its own mid sem papers, so pick yours.</p>
+      <View style={{ marginTop: 14 }}>
         <ShareButtons title={`${subject.code} ${subject.name} mid sem papers`} />
       </View>
 
@@ -148,56 +144,28 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
             }
           />
           {colleges.length === 0 ? (
-            <StateBox icon="home" title="No colleges added yet" body="Mid sem papers will appear here soon." />
+            <StateBox title="No colleges added yet" body="Mid sem papers will appear here soon." />
           ) : (
             <>
-              <View style={[s.card, { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, height: 48, marginBottom: 12 }]}>
-                <Feather name="search" size={18} color={colors.textMuted} />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search your college by name or city"
-                  placeholderTextColor={colors.textMuted}
-                  style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: colors.text, outlineStyle: "none" } as any}
-                  autoCorrect={false}
-                />
-              </View>
-              <View style={s.grid}>
+              <div className="rr-search" style={{ margin: "16px 0 4px" }}>
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="College name or city" aria-label="Find your college" autoComplete="off" />
+              </div>
+              <View>
                 {filteredColleges.map((c) => {
                   const n = countByCollege.get(c.id) || 0;
                   return (
-                    <Pressable
-                      key={c.id}
-                      onPress={() => choose(c.id)}
-                      style={({ hovered }: any) => [
-                        s.card,
-                        { flexBasis: 280, flexGrow: 1, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 },
-                        (hovered || c.id === collegeId) && { borderColor: colors.primary },
-                      ]}
-                    >
-                      {c.logoUrl ? (
-                        <Image source={{ uri: c.logoUrl }} style={{ width: 38, height: 38, borderRadius: 10 }} />
-                      ) : (
-                        <View style={s.iconBox}>
-                          <Feather name="home" size={18} color={colors.primary} />
-                        </View>
-                      )}
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={s.strong} numberOfLines={2}>
-                          {c.name}
-                        </Text>
-                        <Text style={s.muted}>
-                          {[c.city, n ? `${n} ${n === 1 ? "paper" : "papers"} for ${subject.code}` : "No papers for this subject yet"]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </Text>
+                    <Pressable key={c.id} onPress={() => choose(c.id)} accessibilityRole="button" style={({ hovered }: any) => [s.row, hovered && s.rowHover]}>
+                      {c.logoUrl ? <Image source={{ uri: c.logoUrl }} style={{ width: 36, height: 36 }} resizeMode="contain" /> : null}
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.link}>{c.name}</Text>
+                        {c.city ? <Text style={s.muted}>{c.city}</Text> : null}
                       </View>
-                      <Feather name="chevron-right" size={18} color={colors.textMuted} />
+                      <Text style={s.muted}>{n ? `${n} ${n === 1 ? "paper" : "papers"}` : "No papers yet"}</Text>
                     </Pressable>
                   );
                 })}
                 {filteredColleges.length === 0 && (
-                  <Text style={[s.body, { paddingVertical: 12 }]}>No college matches "{query}".</Text>
+                  <Text style={[s.body, { paddingVertical: 12 }]}>No college matches &quot;{query}&quot;.</Text>
                 )}
               </View>
             </>
@@ -205,59 +173,34 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
         </>
       ) : (
         <>
-          <View style={[s.card, { marginTop: 28, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }]}>
-            <View style={s.iconBox}>
-              <Feather name="home" size={18} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1, minWidth: 200, gap: 3 }}>
-              <Text style={s.muted}>Your college</Text>
-              <Text style={s.strong}>
-                {college!.name}
-                {college!.city ? `, ${college!.city}` : ""}
-              </Text>
-            </View>
-            <Pressable onPress={() => setChanging(true)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-              <Feather name="repeat" size={14} color={colors.text} />
-              <Text style={s.btnText}>Change college</Text>
-            </Pressable>
-          </View>
-
           <SectionHeading
-            title={`Mid sem papers from ${college!.shortName || college!.name}`}
-            subtitle={papers.length ? `${papers.length} ${papers.length === 1 ? "paper" : "papers"}` : undefined}
+            title={college!.name}
+            right={<button className="rr-textbtn" onClick={() => setChanging(true)}>Change college</button>}
           />
           {papers.length === 0 ? (
             <StateBox
-              icon="file-text"
               title="No mid sem papers yet"
               body={`We don't have ${subject.code} mid sem papers from ${college!.shortName || college!.name} yet. Check back soon, or try the RGPV previous year papers.`}
-              action={
-                <Pressable onPress={() => router.push(subjectPath(subject) as any)} style={{ marginTop: 8 }}>
-                  <Text style={s.link}>See RGPV previous year papers →</Text>
-                </Pressable>
-              }
+              action={<SiteLink href={subjectPath(subject)}>See RGPV previous year papers</SiteLink>}
             />
           ) : (
-            <View style={[s.card, { overflow: "hidden" }]}>
-              {papers.map((p, i) => (
-                <Pressable
-                  key={p.id}
-                  onPress={() => openMidSemPaper(p, subject, college)}
-                  style={({ hovered }: any) => [s.row, i === papers.length - 1 && { borderBottomWidth: 0 }, hovered && s.rowHover]}
-                >
-                  <View style={s.iconBox}>
-                    <Feather name="file-text" size={18} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={s.strong}>
-                      Mid Sem {p.midNo} · {p.year}
-                    </Text>
-                    <Text style={s.muted}>{p.title || `${subject.code} ${subject.name}`}</Text>
-                  </View>
-                  <Text style={s.link}>{p.pdfPath ? "Open PDF" : "Coming soon"}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <table>
+              <tbody>
+                {papers.map((p) => (
+                  <tr key={p.id}>
+                    <td style={{ width: "40%" }}>
+                      {p.pdfPath ? (
+                        <SiteLink href={midSemPath(subject, college!.id)} onOpen={() => { openMidSemPaper(p, subject, college); return false; }}>Mid sem {p.midNo}, {p.year}</SiteLink>
+                      ) : (
+                        `Mid sem ${p.midNo}, ${p.year}`
+                      )}
+                    </td>
+                    <td>{p.title || subject.name}</td>
+                    <td className="rr-num rr-muted">{p.pdfPath ? "PDF" : "Coming soon"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </>
       )}

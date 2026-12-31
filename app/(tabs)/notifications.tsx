@@ -45,7 +45,7 @@ export default function NotificationsScreen() {
         )}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="notifications-outline" size={48} color={colors.textMuted} />
+            {Platform.OS !== "web" && <Ionicons name="notifications-outline" size={48} color={colors.textMuted} />}
             <Text style={styles.emptyTitle}>No notifications yet</Text>
             <Text style={styles.emptySubtext}>Messages from admin will appear here</Text>
           </View>
@@ -109,7 +109,7 @@ const baseStyles = {
 };
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     ...baseStyles,
     container: { ...baseStyles.container, backgroundColor: colors.background },
     header: { ...baseStyles.header, borderBottomColor: colors.cardBorder },
@@ -121,4 +121,18 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     emptyTitle: { ...baseStyles.emptyTitle, color: colors.textSecondary },
     emptySubtext: { ...baseStyles.emptySubtext, color: colors.textMuted },
   });
+  if (Platform.OS !== "web") return styles;
+  // The website uses plain ruled rows and square fields in place of cards.
+  return { ...styles, ...StyleSheet.create({
+    header: { marginHorizontal: 20, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: colors.text },
+    headerTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
+    listContent: { paddingHorizontal: 20 },
+    card: { paddingVertical: 18, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    emptyState: { paddingTop: 24, gap: 4 },
+    emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
+    emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },
+    title: { fontFamily: "Inter_600SemiBold", fontSize: 18, color: colors.text },
+    body: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 24, color: colors.textSecondary },
+    time: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
+  }) } as unknown as typeof styles;
 }

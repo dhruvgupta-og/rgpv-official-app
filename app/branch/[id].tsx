@@ -8,11 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { useBookmarks } from "@/lib/bookmarks";
 import { branchTint, useTheme } from "@/lib/theme";
-import { WebFooter } from "@/components/web/WebFooter";
-import { PageHead } from "@/components/web/ui";
-import { branchPath, parseSemSlug, subjectPath } from "@shared/web-links";
-
-const isWeb = Platform.OS === "web";
+import { WebBranch } from "@/components/web/WebBranch";
+import { parseSemSlug } from "@shared/web-links";
 
 function SemesterPill({ label, isSelected, onPress }: { label: string; isSelected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
@@ -45,10 +42,6 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    if (isWeb) {
-      router.push(subjectPath(subject) as any);
-      return;
-    }
     router.push({ pathname: "/subject/[id]", params: { id: subject.id } });
   };
 
@@ -64,7 +57,6 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
       onPress={handlePress}
       style={({ pressed }) => [
         styles.subjectCard,
-        isWeb && styles.subjectCardWeb,
         { transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}
     >
@@ -82,15 +74,18 @@ function SubjectCard({ subject, branchColor }: { subject: Subject; branchColor: 
       </View>
       <Text style={styles.subjectName}>{subject.name}</Text>
       <View style={styles.subjectBottom}>
-        {isWeb && <Text style={styles.subjectHint}>Syllabus · Previous year papers</Text>}
         <Feather name="arrow-right" size={16} color={colors.primary} />
       </View>
     </Pressable>
   );
 }
 
+/** Also shown at the website's clean links, /rgpv/:branch and /rgpv/:branch/sem-N. */
 export default function BranchScreen() {
-  // Also shown at the website's clean links, /rgpv/:branch and /rgpv/:branch/sem-N.
+  return Platform.OS === "web" ? <WebBranch /> : <AppBranchScreen />;
+}
+
+function AppBranchScreen() {
   const params = useLocalSearchParams<{ id?: string; branch?: string; sem?: string }>();
   const id = (params.id || params.branch) as string;
   const sem = params.sem;
@@ -161,39 +156,6 @@ export default function BranchScreen() {
 
   return (
     <View style={styles.container}>
-      {isWeb ? (
-        <View style={styles.webHead}>
-          <PageHead
-            title={`RGPV ${branch.shortName} ${currentSem === "all" ? "" : `semester ${currentSem} `}subjects – syllabus and previous year papers`}
-            description={`${branch.name}${currentSem === "all" ? "" : ` semester ${currentSem}`}: ${filteredSubjects.length} RGPV subjects with syllabus, previous year papers and important questions.`}
-          />
-          <View style={styles.crumbs}>
-            <Pressable onPress={() => router.push("/")}>
-              <Text style={styles.crumbLink}>Home</Text>
-            </Pressable>
-            <Feather name="chevron-right" size={14} color={colors.textMuted} />
-            {currentSem !== "all" ? (
-              <Pressable onPress={() => router.push(branchPath(branch.id) as any)}>
-                <Text style={styles.crumbLink}>{branch.shortName}</Text>
-              </Pressable>
-            ) : (
-              <Text style={styles.crumbCurrent}>{branch.shortName}</Text>
-            )}
-            {currentSem !== "all" && (
-              <>
-                <Feather name="chevron-right" size={14} color={colors.textMuted} />
-                <Text style={styles.crumbCurrent}>Semester {currentSem}</Text>
-              </>
-            )}
-          </View>
-          <Text style={styles.webTitle}>
-            {branch.shortName} {currentSem === "all" ? "subjects" : `semester ${currentSem} subjects`}
-          </Text>
-          <Text style={styles.webSubtitle}>
-            {branch.name} · {filteredSubjects.length} {filteredSubjects.length === 1 ? "subject" : "subjects"} with syllabus and previous year papers
-          </Text>
-        </View>
-      ) : (
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}> 
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
@@ -204,7 +166,6 @@ export default function BranchScreen() {
         </View>
         <View style={{ width: 36 }} />
       </View>
-      )}
 
       <ScrollView
         horizontal
@@ -262,7 +223,7 @@ export default function BranchScreen() {
             <Text style={styles.loadingText}>Loading subjects for this branch...</Text>
           </View>
         ) : filteredSubjects.length > 0 ? (
-          <View style={[styles.subjectList, isWeb && styles.subjectListWeb]}>
+          <View style={styles.subjectList}>
             {filteredSubjects.map(subject => (
               <SubjectCard
                 key={subject.id}
@@ -280,7 +241,6 @@ export default function BranchScreen() {
             </Text>
           </View>
         )}
-        {isWeb && <WebFooter />}
       </ScrollView>
     </View>
   );
@@ -375,47 +335,6 @@ const baseStyles = {
   subjectList: {
     gap: 12,
   },
-  subjectListWeb: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  subjectCardWeb: {
-    flexBasis: 320,
-    flexGrow: 1,
-  },
-  subjectHint: {
-    flex: 1,
-    fontFamily: "Inter_500Medium",
-    fontSize: 12,
-  },
-  webHead: {
-    paddingHorizontal: 16,
-    paddingTop: 28,
-    paddingBottom: 18,
-    gap: 8,
-  },
-  crumbs: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  crumbLink: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 13,
-  },
-  crumbCurrent: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 13,
-  },
-  webTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 32,
-    letterSpacing: -0.6,
-  },
-  webSubtitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-  },
   subjectCard: {
     borderRadius: 16,
     padding: 18,
@@ -503,10 +422,5 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     emptyTitle: { ...baseStyles.emptyTitle, color: colors.textSecondary },
     emptySubtext: { ...baseStyles.emptySubtext, color: colors.textMuted },
     errorText: { ...baseStyles.errorText, color: colors.danger },
-    subjectHint: { ...baseStyles.subjectHint, color: colors.textMuted },
-    crumbLink: { ...baseStyles.crumbLink, color: colors.primary },
-    crumbCurrent: { ...baseStyles.crumbCurrent, color: colors.textMuted },
-    webTitle: { ...baseStyles.webTitle, color: colors.text },
-    webSubtitle: { ...baseStyles.webSubtitle, color: colors.textSecondary },
   });
 }

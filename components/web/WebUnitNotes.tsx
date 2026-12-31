@@ -1,12 +1,11 @@
 import React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
 import type { Branch } from "@/lib/rgpv-data";
 import { branchPath, importantQuestionsPath, parseUnitSlug, subjectPath, unitNotesPath } from "@shared/web-links";
-import { Breadcrumbs, PageHead, Pill, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
+import { Breadcrumbs, PageHead, SectionHeading, ShareButtons, SiteLink, StateBox, WebPage, useWebStyles } from "./ui";
 import type { SubjectDetail } from "./subject-data";
 
 type UnitNotes = {
@@ -50,7 +49,7 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
     return (
       <WebPage>
         <Breadcrumbs items={crumbs} />
-        <StateBox icon="book-open" title="Unit not found" body="This subject doesn't have that unit in its syllabus." />
+        <StateBox title="Unit not found" body="This subject doesn't have that unit in its syllabus." />
       </WebPage>
     );
   }
@@ -62,37 +61,27 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
         description={`Short notes for ${subject.code} ${subject.name} Unit ${unit.unitNumber} (${unit.title}): ${(unit.topics || []).slice(0, 6).join(", ")}.`}
       />
       <Breadcrumbs items={crumbs} />
-      <Pill label={`UNIT ${unit.unitNumber} · ${subject.code}`} tone="accent" />
-      <Text style={[s.h1, { marginTop: 8 }]}>{unit.title}</Text>
-      <Text style={[s.lead, { marginTop: 8 }]}>Short notes for {subject.name}, written from the official RGPV syllabus.</Text>
+      <h1>{subject.code} unit {unit.unitNumber}: {unit.title}</h1>
+      <p className="rr-sub">Short notes for {subject.name}, following the official RGPV syllabus.</p>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         <Pressable onPress={() => router.push(importantQuestionsPath(subject) as any)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-          <Feather name="star" size={15} color={colors.text} />
           <Text style={s.btnText}>Important questions</Text>
         </Pressable>
         <ShareButtons title={`${subject.code} Unit ${unit.unitNumber} notes: ${unit.title}`} />
       </View>
 
       <SectionHeading title="Topics in this unit" />
-      <View style={[s.card, { padding: 18, flexDirection: "row", flexWrap: "wrap", gap: 8 }]}>
-        {(unit.topics || []).map((t, i) => (
-          <View key={i} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.cardLight }}>
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: colors.text }}>{t}</Text>
-          </View>
-        ))}
-      </View>
+      <p className="rr-sub" style={{ paddingTop: 8 }}>{(unit.topics || []).join(", ")}</p>
 
-      <SectionHeading title="Short notes" />
+      <SectionHeading title="Notes" />
       {isLoading ? (
         <StateBox
-          icon="edit-3"
-          title="Writing the notes…"
+          title="Writing the notes"
           body="Notes for a unit are prepared the first time someone opens it. This takes a few seconds."
           action={<ActivityIndicator color={colors.primary} style={{ marginTop: 8 }} />}
         />
       ) : !notes ? (
         <StateBox
-          icon="book-open"
           title="Notes coming soon"
           body={
             error || data?.status === "generation_failed"
@@ -101,63 +90,38 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
           }
         />
       ) : (
-        <View style={{ gap: 12 }}>
-          {notes.summary ? (
-            <View style={[s.card, { padding: 18, borderLeftWidth: 4, borderLeftColor: colors.primary }]}>
-              <Text style={s.body}>{notes.summary}</Text>
-            </View>
-          ) : null}
+        <article className="rr-notes">
+          {notes.summary ? <p style={{ paddingTop: 16 }}>{notes.summary}</p> : null}
           {(notes.sections || []).map((sec, i) => (
-            <View key={i} style={[s.card, { padding: 18, gap: 8 }]}>
-              <Text style={s.strong}>{sec.heading}</Text>
-              {(sec.points || []).map((p, j) => (
-                <View key={j} style={{ flexDirection: "row", gap: 8 }}>
-                  <Text style={[s.body, { color: colors.primary }]}>•</Text>
-                  <Text style={[s.body, { flex: 1 }]}>{p}</Text>
-                </View>
-              ))}
-            </View>
+            <section key={i}>
+              <h3>{sec.heading}</h3>
+              <ul>{(sec.points || []).map((p, j) => <li key={j}>{p}</li>)}</ul>
+            </section>
           ))}
           {(notes.keyTerms || []).length > 0 && (
-            <View style={[s.card, { padding: 18, gap: 8 }]}>
-              <Text style={s.strong}>Key terms</Text>
-              {(notes.keyTerms || []).map((k, i) => (
-                <Text key={i} style={s.body}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", color: colors.text }}>{k.term}: </Text>
-                  {k.meaning}
-                </Text>
-              ))}
-            </View>
+            <section>
+              <h3>Key terms</h3>
+              <dl>
+                {(notes.keyTerms || []).map((k, i) => (
+                  <React.Fragment key={i}><dt>{k.term}</dt><dd>{k.meaning}</dd></React.Fragment>
+                ))}
+              </dl>
+            </section>
           )}
           {(notes.examTips || []).length > 0 && (
-            <View style={[s.card, { padding: 18, gap: 8, backgroundColor: colors.accent + "12", borderColor: colors.accent + "55" }]}>
-              <Text style={s.strong}>Exam tips</Text>
-              {(notes.examTips || []).map((t, i) => (
-                <View key={i} style={{ flexDirection: "row", gap: 8 }}>
-                  <Feather name="check" size={15} color={colors.accent} style={{ marginTop: 3 }} />
-                  <Text style={[s.body, { flex: 1 }]}>{t}</Text>
-                </View>
-              ))}
-            </View>
+            <section>
+              <h3>For the exam</h3>
+              <ul>{(notes.examTips || []).map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </section>
           )}
-          <Text style={s.muted}>These notes are generated from the syllabus to help you revise. Check them against your textbook.</Text>
-        </View>
+          <p className="rr-muted" style={{ marginTop: 24, fontSize: 14 }}>These notes are generated from the syllabus to help you revise. Check them against your textbook.</p>
+        </article>
       )}
 
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12, marginTop: 28, flexWrap: "wrap" }}>
-        {prev ? (
-          <Pressable onPress={() => router.push(unitNotesPath(subject, prev.unitNumber) as any)} style={({ hovered }: any) => [s.card, { padding: 14, flexBasis: 260, flexGrow: 1 }, hovered && { borderColor: colors.primary }]}>
-            <Text style={s.muted}>← Unit {prev.unitNumber}</Text>
-            <Text style={s.strong} numberOfLines={1}>{prev.title}</Text>
-          </Pressable>
-        ) : <View style={{ flexBasis: 260, flexGrow: 1 }} />}
-        {next ? (
-          <Pressable onPress={() => router.push(unitNotesPath(subject, next.unitNumber) as any)} style={({ hovered }: any) => [s.card, { padding: 14, flexBasis: 260, flexGrow: 1, alignItems: "flex-end" }, hovered && { borderColor: colors.primary }]}>
-            <Text style={s.muted}>Unit {next.unitNumber} →</Text>
-            <Text style={s.strong} numberOfLines={1}>{next.title}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <nav aria-label="Other units" className="rr-next rr-noprint">
+        {prev ? <span>Previous: <SiteLink href={unitNotesPath(subject, prev.unitNumber)}>Unit {prev.unitNumber}, {prev.title}</SiteLink></span> : <span />}
+        {next ? <span>Next: <SiteLink href={unitNotesPath(subject, next.unitNumber)}>Unit {next.unitNumber}, {next.title}</SiteLink></span> : null}
+      </nav>
     </WebPage>
   );
 }
