@@ -8,7 +8,7 @@ import { branchPath } from "@shared/web-links";
 import { SITE_CSS } from "./site-css";
 import { SiteLink } from "./ui";
 
-export const WEB_CONTENT_MAX_WIDTH = 1120;
+export const WEB_CONTENT_MAX_WIDTH = 1040;
 
 const LINKS = [
   { label: "Semesters", href: "/rgpv/semesters" },

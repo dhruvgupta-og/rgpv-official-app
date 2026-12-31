@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
+import { WebFooter } from "@/components/web/WebFooter";
 
 type NotificationItem = {
   id: number;
@@ -24,7 +25,7 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: (Platform.OS === "web" ? 12 : insets.top) + 12 }]}>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={styles.headerTitle}>{Platform.OS === "web" ? "Alerts" : "Notifications"}</Text>
       </View>
 
       <FlatList
@@ -32,7 +33,7 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 },
+          { paddingBottom: Platform.OS === "web" ? 0 : 100 },
         ]}
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -43,6 +44,7 @@ export default function NotificationsScreen() {
             ) : null}
           </View>
         )}
+        ListFooterComponent={Platform.OS === "web" ? <WebFooter inset /> : null}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             {Platform.OS !== "web" && <Ionicons name="notifications-outline" size={48} color={colors.textMuted} />}
@@ -122,12 +124,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     emptySubtext: { ...baseStyles.emptySubtext, color: colors.textMuted },
   });
   if (Platform.OS !== "web") return styles;
-  // The website uses plain ruled rows and square fields in place of cards.
+  // The website uses open rows and soft fields in place of cards.
   return { ...styles, ...StyleSheet.create({
-    header: { marginHorizontal: 20, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: colors.text },
-    headerTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
-    listContent: { paddingHorizontal: 20 },
-    card: { paddingVertical: 18, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24 },
+    headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: colors.text, marginTop: 20 },
+    listContent: { flexGrow: 1, paddingHorizontal: 20 },
+    card: { paddingVertical: 20, gap: 6, borderTopWidth: 1, borderTopColor: colors.cardBorder },
     emptyState: { paddingTop: 24, gap: 4 },
     emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
     emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },

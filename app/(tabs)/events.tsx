@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
+import { WebFooter } from "@/components/web/WebFooter";
 import { apiRequest } from "@/lib/query-client";
 import { getStoredProfile, isStoredProfileComplete } from "@/lib/profile-storage";
 
@@ -67,9 +68,11 @@ export default function EventsScreen() {
     },
   });
 
+  // On the website green is only for links that open a paper.
+  const openColor = Platform.OS === "web" ? colors.text : colors.accent;
   const typeColor = (type?: string) => {
     if (type === 'Deadline') return colors.danger;
-    if (type === 'Hackathon' || type === 'Workshop') return colors.accent;
+    if (type === 'Hackathon' || type === 'Workshop') return openColor;
     return colors.primary;
   };
 
@@ -118,7 +121,7 @@ export default function EventsScreen() {
         <FlatList
           data={events}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 }]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 0 : 100 }]}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.card}
@@ -147,7 +150,7 @@ export default function EventsScreen() {
               <View style={styles.cardFooter}>
                 <Text style={[
                   styles.regStatus,
-                  { color: (item.registrationOpen === false || (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations)) ? colors.textMuted : colors.accent }
+                  { color: (item.registrationOpen === false || (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations)) ? colors.textMuted : openColor }
                 ]}>
                   {item.registrationOpen === false ? 'Registration Closed' : 
                    (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations) ? 'Slots Full' : 'Registration Open'}
@@ -160,6 +163,7 @@ export default function EventsScreen() {
               </View>
             </TouchableOpacity>
           )}
+          ListFooterComponent={Platform.OS === "web" ? <WebFooter inset /> : null}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               {Platform.OS !== "web" && <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />}
@@ -337,12 +341,12 @@ function makeStyles(colors: any) {
     poster: { width: '100%', height: '100%' },
   });
   if (Platform.OS !== "web") return styles;
-  // The website uses plain ruled rows and square fields in place of cards.
+  // The website uses open rows and soft fields in place of cards.
   return { ...styles, ...StyleSheet.create({
-    header: { marginHorizontal: 20, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: colors.text },
-    headerTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
-    listContent: { paddingHorizontal: 20 },
-    card: { paddingVertical: 18, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24 },
+    headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: colors.text, marginTop: 20 },
+    listContent: { flexGrow: 1, paddingHorizontal: 20 },
+    card: { paddingVertical: 20, gap: 6, borderTopWidth: 1, borderTopColor: colors.cardBorder },
     emptyState: { paddingTop: 24, gap: 4 },
     emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
     emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },
@@ -353,7 +357,7 @@ function makeStyles(colors: any) {
     metaText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textMuted },
     regStatus: { fontFamily: "Inter_500Medium", fontSize: 15 },
     sheet: { width: "100%", maxWidth: 640, maxHeight: "90%", alignSelf: "center", backgroundColor: colors.card },
-    input: { height: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.textMuted, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
-    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 3, alignItems: "center", backgroundColor: colors.primary },
+    input: { height: 50, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
+    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 10, alignItems: "center", backgroundColor: colors.primary },
   }) } as unknown as typeof styles;
 }

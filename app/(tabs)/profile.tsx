@@ -3,6 +3,7 @@ import { useFocusEffect, router } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { branchTint, useTheme } from "@/lib/theme";
+import { WebFooter } from "@/components/web/WebFooter";
 import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { Feather } from "@expo/vector-icons";
@@ -596,6 +597,7 @@ export default function ProfileScreen() {
           </View>
         </>
       )}
+      {Platform.OS === "web" && <WebFooter inset />}
     </ScrollView>
   );
 }
@@ -961,37 +963,38 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
   });
   if (Platform.OS !== "web") return styles;
-  // The website uses plain ruled rows and square fields in place of cards.
+  // The website uses open rows and soft fields in place of cards.
   return { ...styles, ...StyleSheet.create({
     container: { paddingHorizontal: 20, backgroundColor: colors.background, flexGrow: 1, width: "100%", maxWidth: 760 },
-    webTitle: { fontFamily: "Inter_700Bold", fontSize: 32, color: colors.text },
+    webTitle: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, marginTop: 20, marginBottom: 12, color: colors.text },
     card: { gap: 14, marginBottom: 24 },
-    sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18, color: colors.text, marginTop: 14 },
+    sectionTitle: { fontFamily: "Inter_600SemiBold", fontSize: 19, color: colors.text, marginTop: 20 },
     subText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textSecondary },
-    input: { height: 48, borderWidth: 1, borderColor: colors.textMuted, paddingHorizontal: 12, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },
+    input: { height: 52, borderRadius: 10, backgroundColor: colors.cardLight, paddingHorizontal: 16, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    cardItem: { flexBasis: 300, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.textMuted, backgroundColor: colors.card },
-    cardItemActive: { borderColor: colors.primary, backgroundColor: colors.cardLight },
+    cardItem: { flexBasis: 300, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight },
+    cardItemActive: { backgroundColor: colors.primary },
     cardIcon: { width: 48 },
     cardIconActive: { width: 48 },
     cardIconText: { fontFamily: "Inter_700Bold", fontSize: 15, color: colors.text },
-    cardIconTextActive: { color: colors.primary },
+    cardIconTextActive: { color: colors.onPrimary },
+    cardTextActive: { color: colors.onPrimary },
     cardText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: colors.text },
     semesterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    semesterChip: { flexBasis: 70, flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.textMuted },
+    semesterChip: { flexBasis: 70, flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.cardLight },
     semesterText: { fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 46, paddingHorizontal: 20, borderRadius: 3, backgroundColor: colors.primary },
-    deleteBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 46, paddingHorizontal: 20, borderRadius: 3, backgroundColor: colors.danger },
+    primaryBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 10, backgroundColor: colors.primary },
+    deleteBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 10, backgroundColor: colors.danger },
     primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.onPrimary },
-    detailsCard: { marginTop: 20, borderTopWidth: 2, borderTopColor: colors.text },
+    detailsCard: { marginTop: 20 },
     detailRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
     detailIconBox: { display: "none" },
     detailContent: { flex: 1, flexDirection: "row", flexWrap: "wrap" },
     detailLabel: { width: 130, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textMuted },
     detailValue: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
     actionButtons: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 20 },
-    savedCard: { paddingTop: 12, gap: 12, marginTop: 28, borderTopWidth: 2, borderTopColor: colors.text },
-    downloadsCard: { paddingTop: 12, gap: 12, marginTop: 28, borderTopWidth: 2, borderTopColor: colors.text },
+    savedCard: { gap: 12, marginTop: 48 },
+    downloadsCard: { gap: 12, marginTop: 48 },
     refreshChip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
     refreshChipText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.primary },
     downloadsEmpty: { paddingVertical: 8 },

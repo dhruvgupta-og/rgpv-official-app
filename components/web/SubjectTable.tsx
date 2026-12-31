@@ -5,7 +5,7 @@ import { examLabel, openPaper } from "./open-paper";
 import { sortPapersNewest, visiblePapers } from "./subject-data";
 import { SiteLink } from "./ui";
 
-const MAX_PAPERS = 4;
+const MAX_PAPERS = 3;
 
 /** "Dec 2026", or "Nov 2024 mid sem" when it isn't a main exam paper. */
 export function paperLabel(p: Paper) {
@@ -26,13 +26,8 @@ export function SubjectTable({ subjects, papers, branches }: { subjects: Subject
 
   return (
     <table className="rr-subjects">
-      <thead>
-        <tr>
-          <th style={{ width: 92 }}>Code</th>
-          <th style={{ width: "30%" }}>Subject</th>
-          <th>Question papers</th>
-          <th style={{ width: 330 }}>To revise</th>
-        </tr>
+      <thead className="rr-sr">
+        <tr><th>Subject</th><th>Question papers</th><th>To revise</th></tr>
       </thead>
       <tbody>
         {subjects.map((s) => {
@@ -41,26 +36,24 @@ export function SubjectTable({ subjects, papers, branches }: { subjects: Subject
           const extra = open.length - MAX_PAPERS;
           return (
             <tr key={s.id}>
-              <td className="rr-code">{s.code}</td>
               <td className="rr-name">
                 <SiteLink href={subjectPath(s)}>{s.name}</SiteLink>
-                {branches ? (
-                  <span className="rr-where">
-                    {branches.find((b) => b.id === s.branchId)?.shortName || s.branchId.toUpperCase()}, semester {s.semester}
-                  </span>
-                ) : null}
+                <span className="rr-where">
+                  {s.code}
+                  {branches ? `, ${branches.find((b) => b.id === s.branchId)?.shortName || s.branchId.toUpperCase()} semester ${s.semester}` : ""}
+                </span>
               </td>
-              <td className="rr-links-cell">
+              <td>
                 <div className="rr-links">
                   {open.slice(0, MAX_PAPERS).map((p) => (
-                    <SiteLink key={p.id} href={`${subjectPath(s)}?section=papers`} onOpen={() => { openPaper(p, s); return false; }}>{paperLabel(p)}</SiteLink>
+                    <SiteLink key={p.id} className="rr-pdf" href={`${subjectPath(s)}?section=papers`} onOpen={() => { openPaper(p, s); return false; }}>{paperLabel(p)}</SiteLink>
                   ))}
                   {extra > 0 ? <SiteLink href={`${subjectPath(s)}?section=papers`}>{extra} more</SiteLink> : null}
                   {open.length === 0 ? <span className="rr-muted">{all.length ? "Papers coming soon" : "No papers yet"}</span> : null}
                 </div>
               </td>
-              <td className="rr-links-cell">
-                <div className="rr-links">
+              <td>
+                <div className="rr-links rr-quiet">
                   <SiteLink href={`${subjectPath(s)}?section=syllabus`}>Syllabus</SiteLink>
                   <SiteLink href={unitNotesPath(s, 1)}>Notes</SiteLink>
                   <SiteLink href={importantQuestionsPath(s)}>Questions</SiteLink>

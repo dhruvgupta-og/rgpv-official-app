@@ -86,8 +86,8 @@ export function WebHome() {
   };
 
   const visiblePapers = papers.filter((p) => p.examType?.toLowerCase() !== "back");
-  const recent = [...visiblePapers].sort((a, b) => paperTime(b) - paperTime(a)).slice(0, 6);
-  const popular = mostViewed.filter((p) => p.examType?.toLowerCase() !== "back").slice(0, 6);
+  const recent = [...visiblePapers].sort((a, b) => paperTime(b) - paperTime(a)).slice(0, 5);
+  const popular = mostViewed.filter((p) => p.examType?.toLowerCase() !== "back").slice(0, 5);
 
   const paperList = (title: string, list: Paper[]) => (
     <section>
@@ -100,12 +100,16 @@ export function WebHome() {
             return (
               <tr key={p.id}>
                 <td>
-                  <SiteLink href={subject ? `${subjectPath(subject)}?section=papers` : "/"} onOpen={() => { openPaper(p, subject); return false; }}>
-                    {subject ? subject.name : p.subjectId}
-                  </SiteLink>
-                  <span className="rr-where">{[subject?.code, where && `${where.shortName} semester ${subject?.semester}`, !p.pdfPath && "PDF coming soon"].filter(Boolean).join(", ")}</span>
+                  {subject ? <SiteLink href={subjectPath(subject)}>{subject.name}</SiteLink> : p.subjectId}
+                  <span className="rr-where">{[subject?.code, where && `${where.shortName} semester ${subject?.semester}`].filter(Boolean).join(", ")}</span>
                 </td>
-                <td className="rr-num">{paperLabel(p)}</td>
+                <td className="rr-num">
+                  {p.pdfPath && subject ? (
+                    <SiteLink className="rr-pdf" href={`${subjectPath(subject)}?section=papers`} onOpen={() => { openPaper(p, subject); return false; }}>{paperLabel(p)}</SiteLink>
+                  ) : (
+                    <span className="rr-muted">{paperLabel(p)}, coming soon</span>
+                  )}
+                </td>
               </tr>
             );
           })}
@@ -123,7 +127,7 @@ export function WebHome() {
       <h1>RGPV previous year papers</h1>
       <p className="rr-sub">With syllabus, short notes and important questions for B.Tech subjects.</p>
 
-      <div className="rr-search" style={{ marginTop: 20 }}>
+      <div className="rr-search" style={{ marginTop: 32 }}>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -139,7 +143,7 @@ export function WebHome() {
         <>
           <div className="rr-pick">
             <span>Branch</span>
-            <div className="rr-seg rr-branches" style={{ minHeight: 45 }}>
+            <div className="rr-seg rr-branches">
               {branches.map((b) => (
                 <button key={b.id} title={b.name} aria-label={b.name} aria-pressed={b.id === branch?.id} onClick={() => pick(b.id, sem)}>{b.shortName}</button>
               ))}
@@ -153,28 +157,28 @@ export function WebHome() {
           </div>
           {lastRead ? (
             <p className="rr-last">
-              <span>You last opened <SiteLink href="/" onOpen={() => { reopenLastRead(lastRead); return false; }}>{lastRead.title.replace(" · ", ", ")}</SiteLink></span>
+              You last opened <SiteLink href="/" className="rr-pdf" onOpen={() => { reopenLastRead(lastRead); return false; }}>{lastRead.title.replace(" · ", ", ")}</SiteLink>
               <button className="rr-textbtn" onClick={() => setLastRead(null)}>Hide</button>
             </p>
           ) : null}
         </>
       )}
 
-      <div id="home-subjects" className="rr-head" style={q ? { marginTop: 28 } : undefined}>
+      <div id="home-subjects" className="rr-head" style={{ marginTop: q ? 40 : 56 }}>
         <h2>{q ? "Search results" : `${branch?.shortName || ""} semester ${sem}`}</h2>
         {!q && branch ? <SiteLink href={branchPath(branch.id)}>All {branch.shortName} semesters</SiteLink> : null}
       </div>
       {subjectsLoading || branchesLoading ? (
         <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
       ) : shown.length === 0 ? (
-        <p className="rr-sub" style={{ paddingTop: 14 }}>
+        <p className="rr-note">
           {q ? "No subject matches that. Try the code printed on your paper, like CS-402." : "Subjects for this semester will be added soon."}
         </p>
       ) : (
         <SubjectTable subjects={shown} papers={papers} branches={q ? branches : undefined} />
       )}
       {matches.length > shown.length ? (
-        <p className="rr-sub">Showing {shown.length} of {matches.length}. Type more to narrow it down.</p>
+        <p className="rr-note">Showing {shown.length} of {matches.length}. Type more to narrow it down.</p>
       ) : null}
 
       {!q && recent.length > 0 ? (

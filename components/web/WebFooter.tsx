@@ -4,11 +4,11 @@ import type { Branch } from "@/lib/rgpv-data";
 import { branchPath } from "@shared/web-links";
 import { SiteLink } from "./ui";
 
-/** Site footer, shown at the bottom of the website's pages. */
-export function WebFooter() {
+/** Site footer, shown at the bottom of the website's pages. `inset` is for pages that already have side padding. */
+export function WebFooter({ inset = false }: { inset?: boolean }) {
   const { data: branches = [] } = useQuery<Branch[]>({ queryKey: ["/api/branches"] });
   return (
-    <footer className="rr-foot">
+    <footer className={inset ? "rr-foot rr-inset" : "rr-foot"}>
       <div>
         <nav aria-label="Branches">
           {branches.map((b) => <SiteLink key={b.id} href={branchPath(b.id)} label={b.name}>{b.shortName}</SiteLink>)}

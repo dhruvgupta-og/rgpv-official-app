@@ -120,9 +120,9 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
           { label: "Mid sem" },
         ]}
       />
-      <h1>{subject.code} {subject.name}: mid sem papers</h1>
-      <p className="rr-sub">Each college sets its own mid sem papers, so pick yours.</p>
-      <View style={{ marginTop: 14 }}>
+      <h1>Mid sem papers</h1>
+      <p className="rr-sub">{subject.code} {subject.name}. Each college sets its own mid sem papers, so pick yours.</p>
+      <View style={{ marginTop: 24 }}>
         <ShareButtons title={`${subject.code} ${subject.name} mid sem papers`} />
       </View>
 
@@ -147,7 +147,7 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
             <StateBox title="No colleges added yet" body="Mid sem papers will appear here soon." />
           ) : (
             <>
-              <div className="rr-search" style={{ margin: "16px 0 4px" }}>
+              <div className="rr-search" style={{ margin: "6px 0 8px" }}>
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="College name or city" aria-label="Find your college" autoComplete="off" />
               </div>
               <View>
@@ -181,7 +181,7 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
             <StateBox
               title="No mid sem papers yet"
               body={`We don't have ${subject.code} mid sem papers from ${college!.shortName || college!.name} yet. Check back soon, or try the RGPV previous year papers.`}
-              action={<SiteLink href={subjectPath(subject)}>See RGPV previous year papers</SiteLink>}
+              action={<SiteLink className="rr-inline" href={subjectPath(subject)}>See RGPV previous year papers</SiteLink>}
             />
           ) : (
             <table>
@@ -190,13 +190,13 @@ export function WebMidSem({ subject, branch }: { subject: SubjectDetail; branch?
                   <tr key={p.id}>
                     <td style={{ width: "40%" }}>
                       {p.pdfPath ? (
-                        <SiteLink href={midSemPath(subject, college!.id)} onOpen={() => { openMidSemPaper(p, subject, college); return false; }}>Mid sem {p.midNo}, {p.year}</SiteLink>
+                        <SiteLink className="rr-pdf" href={midSemPath(subject, college!.id)} onOpen={() => { openMidSemPaper(p, subject, college); return false; }}>Mid sem {p.midNo}, {p.year}</SiteLink>
                       ) : (
                         `Mid sem ${p.midNo}, ${p.year}`
                       )}
                     </td>
                     <td>{p.title || subject.name}</td>
-                    <td className="rr-num rr-muted">{p.pdfPath ? "PDF" : "Coming soon"}</td>
+                    <td className="rr-num rr-muted">{p.pdfPath ? "" : "Coming soon"}</td>
                   </tr>
                 ))}
               </tbody>

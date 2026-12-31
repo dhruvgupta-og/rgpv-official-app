@@ -101,9 +101,9 @@ export function WebImportantQuestions({ subject, branch }: { subject: SubjectDet
           { label: "Important questions" },
         ]}
       />
-      <h1>{subject.code} {subject.name}: important questions</h1>
-      <p className="rr-sub">Most asked first, counted from {paperCount} past {paperCount === 1 ? "paper" : "papers"}.</p>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+      <h1>Important questions</h1>
+      <p className="rr-sub">{subject.code} {subject.name}. Most asked first, counted from {paperCount} past {paperCount === 1 ? "paper" : "papers"}.</p>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => router.push(predictedPaperPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, hovered && { opacity: 0.9 }]}>
           <Text style={s.primaryBtnText}>Predicted paper</Text>
         </Pressable>
@@ -114,10 +114,10 @@ export function WebImportantQuestions({ subject, branch }: { subject: SubjectDet
         <AnalysisStatus loading={loading} progress={progress} problem={problem} paperCount={paperCount} />
       ) : (
         <>
-          {(analytics as any).summary ? <p className="rr-sub" style={{ paddingTop: 16 }}>{(analytics as any).summary}</p> : null}
+          {(analytics as any).summary ? <p className="rr-note" style={{ paddingTop: 20 }}>{(analytics as any).summary}</p> : null}
           <SectionHeading title="Most asked" subtitle={`${topics.length} topics`} />
           {unitsInTopics.length > 1 && (
-            <div className="rr-noprint" style={{ marginTop: 14 }}>
+            <div className="rr-noprint" style={{ margin: "4px 0 10px" }}>
               <Choices
                 value={unitFilter}
                 onChange={setUnitFilter}
@@ -150,7 +150,7 @@ export function WebImportantQuestions({ subject, branch }: { subject: SubjectDet
                     <tr key={u.unit}>
                       <td style={{ width: 90 }}>{u.unit}</td>
                       <td style={{ verticalAlign: "middle" }}>
-                        <div style={{ height: 14, width: `${Math.min(100, Math.max(1, u.percentage || 0))}%`, background: colors.primary }} />
+                        <div className="rr-meter" style={{ width: `${Math.min(100, Math.max(1, u.percentage || 0))}%` }} />
                       </td>
                       <td className="rr-num" style={{ width: 56 }}>{Math.round(u.percentage || 0)}%</td>
                     </tr>

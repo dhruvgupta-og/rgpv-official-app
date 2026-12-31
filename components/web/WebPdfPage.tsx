@@ -59,7 +59,7 @@ export function WebPdfPage({
   const nextSubject = subject ? semesterSubjects[semesterSubjects.findIndex((x) => x.id === subject.id) + 1] : undefined;
 
   const related = subject ? (
-    <View style={[styles.side, wide ? { width: 300 } : { marginTop: 16 }]}>
+    <View style={[styles.side, wide ? { width: 300 } : { marginTop: 32, paddingLeft: 0 }]}>
       <Text style={styles.sideHeading}>More from {subject.code}</Text>
       {[
         { label: "Syllabus and all papers", href: subjectPath(subject) },
@@ -75,7 +75,7 @@ export function WebPdfPage({
           <Text style={[styles.sideHeading, { marginTop: 24 }]}>Other papers</Text>
           {otherPapers.slice(0, 8).map((p) => (
             <Pressable key={p.id} onPress={() => openPaper(p, subject)} style={({ hovered }: any) => [styles.sideLink, hovered && styles.hover]}>
-              <Text style={styles.sideLinkText}>
+              <Text style={[styles.sideLinkText, { color: p.pdfPath ? colors.accent : colors.textMuted }]}>
                 {p.month} {p.year}
               </Text>
               <Text style={styles.sideMeta}>{examLabel(p.examType)}</Text>
@@ -188,7 +188,7 @@ export function WebPdfPage({
     );
   }
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
       {header}
       {viewer}
       {related}
@@ -199,11 +199,11 @@ export function WebPdfPage({
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     page: { flex: 1, width: "100%", maxWidth: 1360, alignSelf: "center", backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 20 },
-    head: { paddingTop: 20, paddingBottom: 14 },
+    head: { paddingTop: 28, paddingBottom: 18 },
     backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
     backText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" },
-    title: { fontFamily: "Inter_700Bold", fontSize: 24, lineHeight: 30, color: colors.text },
+    title: { fontFamily: "Inter_700Bold", fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: colors.text },
     actions: { flexShrink: 1, flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "center" },
     secondaryBtn: {
       flexDirection: "row",
@@ -211,18 +211,16 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       gap: 7,
       height: 44,
       paddingHorizontal: 12,
-      borderRadius: 3,
-      borderWidth: 1,
-      borderColor: colors.textMuted,
-      backgroundColor: colors.card,
+      borderRadius: 10,
+      backgroundColor: colors.cardLight,
     },
-    secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 3, backgroundColor: colors.primary },
+    secondaryText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.text },
+    primaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.accent },
     primaryText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
     viewerCol: {
       flex: 1,
       minHeight: 480,
-      borderRadius: 3,
+      borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.cardBorder,
       backgroundColor: colors.card,
@@ -237,17 +235,17 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderBottomWidth: 1,
       borderBottomColor: colors.cardBorder,
     },
-    toolBtn: { width: 32, height: 32, borderRadius: 3, alignItems: "center", justifyContent: "center" },
+    toolBtn: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
     toolText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.text },
     zoomText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.textSecondary, minWidth: 44, textAlign: "center" },
     hover: { backgroundColor: colors.cardLight },
     frame: { flex: 1, backgroundColor: colors.card },
     empty: { flex: 1, alignItems: "center", justifyContent: "center" },
     emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.textMuted },
-    side: { borderTopWidth: 2, borderTopColor: colors.text, paddingTop: 12 },
+    side: { paddingLeft: 16 },
     sideHeading: { fontFamily: "Inter_700Bold", fontSize: 17, color: colors.text, marginBottom: 4 },
-    sideLink: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
-    sideLinkText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 16, color: colors.primary, textDecorationLine: "underline" },
+    sideLink: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+    sideLinkText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
     sideMeta: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
   });
 }

@@ -35,7 +35,7 @@
       "name": "RGPV Resources",
       "shortName": "RGPV",
       "description": "RGPV previous year papers, syllabus and study resources",
-      "themeColor": "#0E3B38",
+      "themeColor": "#FFFFFF",
       "backgroundColor": "#FFFFFF"
     },
     "plugins": [

@@ -67,11 +67,11 @@ export function WebPredictedPaper({ subject, branch }: { subject: SubjectDetail;
           { label: "Predicted paper" },
         ]}
       />
-      <h1>{subject.code} {subject.name}: predicted paper for {exam}</h1>
+      <h1>Predicted paper, {exam}</h1>
       <p className="rr-sub">
-        Made from the topics asked most in {sourceCount} past {sourceCount === 1 ? "paper" : "papers"}. The real paper can be different, so study the full syllabus too.
+        {subject.code} {subject.name}. Made from the topics asked most in {sourceCount} past {sourceCount === 1 ? "paper" : "papers"}. The real paper can be different, so study the full syllabus too.
       </p>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => router.push(importantQuestionsPath(subject) as any)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
           <Text style={s.btnText}>All important questions</Text>
         </Pressable>

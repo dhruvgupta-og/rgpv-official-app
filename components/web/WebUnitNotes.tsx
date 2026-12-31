@@ -61,9 +61,9 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
         description={`Short notes for ${subject.code} ${subject.name} Unit ${unit.unitNumber} (${unit.title}): ${(unit.topics || []).slice(0, 6).join(", ")}.`}
       />
       <Breadcrumbs items={crumbs} />
-      <h1>{subject.code} unit {unit.unitNumber}: {unit.title}</h1>
-      <p className="rr-sub">Short notes for {subject.name}, following the official RGPV syllabus.</p>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+      <h1>{unit.title}</h1>
+      <p className="rr-sub">Unit {unit.unitNumber} notes for {subject.code} {subject.name}, following the official RGPV syllabus.</p>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => router.push(importantQuestionsPath(subject) as any)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
           <Text style={s.btnText}>Important questions</Text>
         </Pressable>
@@ -71,7 +71,7 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
       </View>
 
       <SectionHeading title="Topics in this unit" />
-      <p className="rr-sub" style={{ paddingTop: 8 }}>{(unit.topics || []).join(", ")}</p>
+      <p className="rr-note" style={{ marginTop: 0 }}>{(unit.topics || []).join(", ")}</p>
 
       <SectionHeading title="Notes" />
       {isLoading ? (
@@ -91,7 +91,7 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
         />
       ) : (
         <article className="rr-notes">
-          {notes.summary ? <p style={{ paddingTop: 16 }}>{notes.summary}</p> : null}
+          {notes.summary ? <p>{notes.summary}</p> : null}
           {(notes.sections || []).map((sec, i) => (
             <section key={i}>
               <h3>{sec.heading}</h3>
@@ -119,8 +119,8 @@ export function WebUnitNotes({ subject, branch }: { subject: SubjectDetail; bran
       )}
 
       <nav aria-label="Other units" className="rr-next rr-noprint">
-        {prev ? <span>Previous: <SiteLink href={unitNotesPath(subject, prev.unitNumber)}>Unit {prev.unitNumber}, {prev.title}</SiteLink></span> : <span />}
-        {next ? <span>Next: <SiteLink href={unitNotesPath(subject, next.unitNumber)}>Unit {next.unitNumber}, {next.title}</SiteLink></span> : null}
+        {prev ? <span>Previous <SiteLink href={unitNotesPath(subject, prev.unitNumber)}>{prev.title}</SiteLink></span> : <span />}
+        {next ? <span>Next <SiteLink href={unitNotesPath(subject, next.unitNumber)}>{next.title}</SiteLink></span> : null}
       </nav>
     </WebPage>
   );

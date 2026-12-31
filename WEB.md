@@ -58,9 +58,9 @@ web development against a separate backend.
 
 ## Website look (Dec 2026)
 
-- White page, near-black text, one green for links and buttons, thin ruled lines. No cards, icon tiles or pictures.
-  Colours are `WebColors` in `constants/colors.ts`; the font is Libre Franklin (`lib/app-fonts.web.ts`).
-  The phone app keeps its own colours, font and light/dark modes.
+- White page, near-black text, greys, lots of space. Green is only for links that open a paper (`rr-pdf`).
+  No boxes around content, icon tiles or pictures. Colours are `WebColors` in `constants/colors.ts`;
+  the font is Instrument Sans (`lib/app-fonts.web.ts`). The phone app keeps its own colours, font and light/dark modes.
 - Pages made only for the website use plain HTML tags with the `rr-` classes in `components/web/site-css.ts`.
 - `components/web/SubjectTable.tsx` is the main piece: one row per subject, and its papers open from the row.
   The home page (also its search) and branch pages use it.

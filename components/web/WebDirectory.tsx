@@ -51,7 +51,7 @@ export function WebAllSubjects() {
       />
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "All subjects" }]} />
       <h1>All subjects</h1>
-      <div className="rr-search" style={{ margin: "18px 0 12px" }}>
+      <div className="rr-search" style={{ margin: "28px 0 16px" }}>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -82,7 +82,7 @@ export function WebAllSubjects() {
                   <h3><SiteLink href={branchPath(branch.id, sem)}>Semester {sem}</SiteLink></h3>
                   <ul>
                     {list.map((x) => (
-                      <li key={x.id}><span className="rr-muted">{x.code}</span><SiteLink href={subjectPath(x)}>{x.name}</SiteLink></li>
+                      <li key={x.id}><SiteLink href={subjectPath(x)}>{x.name}</SiteLink><span>{x.code}</span></li>
                     ))}
                   </ul>
                 </section>
@@ -107,12 +107,12 @@ export function WebSemesters() {
         description="Pick a semester and branch to see every RGPV B.Tech subject with its syllabus, previous year papers and important questions."
       />
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Semesters" }]} />
-      <h1>Subjects by semester and branch</h1>
-      <p className="rr-sub">Each number is how many subjects are on the site. Tap one to see them.</p>
+      <h1>Semesters</h1>
+      <p className="rr-sub">Subjects on the site for each semester and branch. Tap a number to see them.</p>
       {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
-        <table className="rr-matrix" style={{ marginTop: 24, tableLayout: "fixed" }}>
+        <table className="rr-matrix">
           <thead>
             <tr>
               <th scope="col">Sem</th>
@@ -127,7 +127,7 @@ export function WebSemesters() {
                   const count = subjects.filter((x) => x.branchId === b.id && Number(x.semester) === sem).length;
                   return (
                     <td key={b.id}>
-                      {count ? <SiteLink href={branchPath(b.id, sem)} label={`${b.shortName} semester ${sem}, ${count} subjects`}>{count}</SiteLink> : <span className="rr-muted">0</span>}
+                      {count ? <SiteLink href={branchPath(b.id, sem)} label={`${b.shortName} semester ${sem}, ${count} subjects`}>{count}</SiteLink> : "0"}
                     </td>
                   );
                 })}

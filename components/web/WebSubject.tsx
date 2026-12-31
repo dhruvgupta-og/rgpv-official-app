@@ -77,9 +77,9 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           { label: subject.code },
         ]}
       />
-      <h1>{subject.code} {subject.name}</h1>
-      <p className="rr-sub">{branch?.name || branchLabel}, semester {subject.semester}</p>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+      <h1>{subject.name}</h1>
+      <p className="rr-sub">{subject.code}, {branch?.name || branchLabel}, semester {subject.semester}</p>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
           <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
         </Pressable>
@@ -93,23 +93,18 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
             {papers.length === 0 ? (
               <StateBox title="No papers yet" body="Papers for this subject will be added soon." />
             ) : (
-              <table>
-                <tbody>
-                  {papers.map((p) => (
-                    <tr key={p.id}>
-                      <td style={{ width: "40%" }}>
-                        {p.pdfPath ? (
-                          <SiteLink href={subjectPath(subject)} onOpen={() => { openPaper(p, subject); return false; }}>{p.month} {p.year}</SiteLink>
-                        ) : (
-                          `${p.month} ${p.year}`
-                        )}
-                      </td>
-                      <td>{examLabel(p.examType)} exam</td>
-                      <td className="rr-num rr-muted">{p.pdfPath ? "PDF" : "Coming soon"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="rr-dates">
+                {papers.map((p) => (
+                  <div key={p.id}>
+                    {p.pdfPath ? (
+                      <SiteLink className="rr-pdf" href={subjectPath(subject)} onOpen={() => { openPaper(p, subject); return false; }}>{p.month} {p.year}</SiteLink>
+                    ) : (
+                      <span className="rr-muted">{p.month} {p.year}</span>
+                    )}
+                    <span className="rr-where">{p.pdfPath ? `${examLabel(p.examType)} exam` : "Coming soon"}</span>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
 
@@ -122,11 +117,11 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
             ) : (
               units.map((u) => (
                 <div key={u.id ?? u.unitNumber} className="rr-unit">
-                  <span className="rr-muted">Unit {u.unitNumber}</span>
+                  <span aria-hidden="true">{u.unitNumber}</span>
                   <div>
                     <h3>{u.title}</h3>
                     <p>{(u.topics || []).join(", ")}</p>
-                    <SiteLink href={unitNotesPath(subject, u.unitNumber)}>Unit {u.unitNumber} notes</SiteLink>
+                    <SiteLink className="rr-inline" href={unitNotesPath(subject, u.unitNumber)}>Unit {u.unitNumber} notes</SiteLink>
                   </div>
                 </div>
               ))
@@ -153,7 +148,7 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
               <h2>Semester {subject.semester} subjects</h2>
               <ul>
                 {siblings.map((x: Subject) => (
-                  <li key={x.id}><span>{x.code}</span><SiteLink href={subjectPath(x)}>{x.name}</SiteLink></li>
+                  <li key={x.id}><SiteLink href={subjectPath(x)}>{x.name}</SiteLink><span>{x.code}</span></li>
                 ))}
               </ul>
             </div>

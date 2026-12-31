@@ -55,7 +55,7 @@ export function WebBranch() {
       <p className="rr-sub">{branch.name}</p>
       <div className="rr-pick">
         <span>Semester</span>
-        <div className="rr-seg" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))" }}>
+        <div className="rr-seg rr-nine">
           {[...SEMESTERS, null].map((n) => (
             <button key={String(n)} aria-pressed={sem === n} aria-label={n ? `Semester ${n}` : "All semesters"} onClick={() => setSem(n)}>
               {n ?? "All"}
@@ -64,7 +64,7 @@ export function WebBranch() {
         </div>
       </div>
       {groups.length === 0 ? (
-        <p className="rr-sub" style={{ paddingTop: 24 }}>Subjects for this semester will be added soon.</p>
+        <p className="rr-note" style={{ paddingTop: 24 }}>Subjects for this semester will be added soon.</p>
       ) : (
         groups.map((g) => (
           <section key={g.n}>

@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/theme";
 import { useMemo } from "react";
+import { WebFooter } from "@/components/web/WebFooter";
 
 export default function TermsScreen() {
   const insets = useSafeAreaInsets();
@@ -58,12 +59,13 @@ export default function TermsScreen() {
         For questions or concerns, contact:{`\n`}
         Email: Rgpvresources@gmail.com
       </Text>
+      {Platform.OS === "web" && <WebFooter inset />}
     </ScrollView>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     container: {
       paddingHorizontal: 20,
       backgroundColor: colors.background,
@@ -88,4 +90,11 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.textSecondary,
     },
   });
+  if (Platform.OS !== "web") return styles;
+  return { ...styles, ...StyleSheet.create({
+    container: { paddingHorizontal: 20, backgroundColor: colors.background },
+    title: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: colors.text, marginTop: 28, marginBottom: 20 },
+    heading: { fontFamily: "Inter_600SemiBold", fontSize: 19, color: colors.text, marginTop: 32, marginBottom: 8 },
+    paragraph: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 28, color: colors.textSecondary, maxWidth: 680 },
+  }) } as unknown as typeof styles;
 }

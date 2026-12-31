@@ -1,15 +1,15 @@
-import { LibreFranklin_400Regular } from "@expo-google-fonts/libre-franklin/400Regular";
-import { LibreFranklin_500Medium } from "@expo-google-fonts/libre-franklin/500Medium";
-import { LibreFranklin_600SemiBold } from "@expo-google-fonts/libre-franklin/600SemiBold";
-import { LibreFranklin_700Bold } from "@expo-google-fonts/libre-franklin/700Bold";
+import { InstrumentSans_400Regular } from "@expo-google-fonts/instrument-sans/400Regular";
+import { InstrumentSans_500Medium } from "@expo-google-fonts/instrument-sans/500Medium";
+import { InstrumentSans_600SemiBold } from "@expo-google-fonts/instrument-sans/600SemiBold";
+import { InstrumentSans_700Bold } from "@expo-google-fonts/instrument-sans/700Bold";
 
 /**
  * Fonts for the website. Screens shared with the phone app ask for the "Inter_*" names,
- * so on the website those names load Libre Franklin and every page matches.
+ * so on the website those names load Instrument Sans and every page matches.
  */
 export const appFonts = {
-  Inter_400Regular: LibreFranklin_400Regular,
-  Inter_500Medium: LibreFranklin_500Medium,
-  Inter_600SemiBold: LibreFranklin_600SemiBold,
-  Inter_700Bold: LibreFranklin_700Bold,
+  Inter_400Regular: InstrumentSans_400Regular,
+  Inter_500Medium: InstrumentSans_500Medium,
+  Inter_600SemiBold: InstrumentSans_600SemiBold,
+  Inter_700Bold: InstrumentSans_700Bold,
 };

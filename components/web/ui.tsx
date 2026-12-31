@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Head from "expo-router/head";
-import { Feather, Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme";
 import { WebFooter } from "./WebFooter";
 
@@ -78,8 +77,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
     <nav aria-label="You are here" className="rr-crumbs rr-noprint">
       {items.map((c, i) => (
         <React.Fragment key={`${c.label}-${i}`}>
-          {i > 0 ? " / " : null}
-          {c.href && i < items.length - 1 ? <SiteLink href={c.href}>{c.label}</SiteLink> : c.label}
+          {i > 0 ? <i>/</i> : null}
+          {c.href && i < items.length - 1 ? <SiteLink href={c.href}>{c.label}</SiteLink> : <span>{c.label}</span>}
         </React.Fragment>
       ))}
     </nav>
@@ -88,8 +87,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 
 /** WhatsApp share and Copy link for the current page. */
 export function ShareButtons({ title }: { title: string }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const styles = useWebStyles();
   const [copied, setCopied] = useState(false);
   if (Platform.OS !== "web" || typeof window === "undefined") return null;
   const url = window.location.href;
@@ -115,11 +113,9 @@ export function ShareButtons({ title }: { title: string }) {
   return (
     <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
       <Pressable onPress={shareWhatsApp} style={({ hovered }: any) => [styles.btn, hovered && styles.btnHover]} accessibilityLabel="Share on WhatsApp">
-        <Ionicons name="logo-whatsapp" size={16} color="#25D366" />
-        <Text style={styles.btnText}>WhatsApp</Text>
+        <Text style={styles.btnText}>Share on WhatsApp</Text>
       </Pressable>
       <Pressable onPress={copyLink} style={({ hovered }: any) => [styles.btn, hovered && styles.btnHover]} accessibilityLabel="Copy link">
-        <Feather name={copied ? "check" : "link"} size={15} color={copied ? colors.success : colors.text} />
         <Text style={styles.btnText}>{copied ? "Copied" : "Copy link"}</Text>
       </Pressable>
     </View>
@@ -134,13 +130,6 @@ export function SectionHeading({ title, subtitle, right }: { title: string; subt
       {right}
     </div>
   );
-}
-
-/** A short coloured word, such as a topic's priority. */
-export function Pill({ label, tone = "primary" }: { label: string; tone?: "primary" | "warning" | "danger" | "muted" }) {
-  const { colors } = useTheme();
-  const color = tone === "danger" ? colors.danger : tone === "warning" ? "#7A5600" : tone === "muted" ? colors.textMuted : colors.primary;
-  return <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color }}>{label}</Text>;
 }
 
 /** A row of choices where one is selected. */
@@ -173,17 +162,17 @@ export function useWebStyles() {
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    btn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 14, borderRadius: 3, borderWidth: 1, borderColor: colors.textMuted, backgroundColor: colors.card },
-    btnHover: { backgroundColor: colors.cardLight },
+    btn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight },
+    btnHover: { backgroundColor: colors.cardBorder },
     btnText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 3, backgroundColor: colors.primary },
+    primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 10, backgroundColor: colors.primary },
     primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
     block: { borderBottomWidth: 1, borderBottomColor: colors.cardBorder, paddingVertical: 18, gap: 8 },
     body: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 25, color: colors.textSecondary },
     strong: { fontFamily: "Inter_600SemiBold", fontSize: 17, lineHeight: 24, color: colors.text },
     muted: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, color: colors.textMuted },
-    link: { fontFamily: "Inter_500Medium", fontSize: 16, color: colors.primary, textDecorationLine: "underline" },
-    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
-    rowHover: { backgroundColor: colors.backgroundLight },
+    link: { fontFamily: "Inter_500Medium", fontSize: 17, color: colors.text },
+    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    rowHover: { opacity: 0.7 },
   });
 }
