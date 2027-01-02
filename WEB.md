@@ -63,7 +63,8 @@ web development against a separate backend.
 - Headings are Michroma (`Michroma_400Regular`), everything else is Instrument Sans (`lib/app-fonts.web.ts`).
   The phone app keeps its own colours, font and light/dark modes.
 - `components/web/Dial.tsx` is the dial on the home page: the outer ring picks the branch, the inner ring the semester,
-  and both turn to the arrow. `DialMark` is the small one on branch and subject pages.
+  and both turn to the arrow. Tap a stop or drag a ring round;
+  on a touch screen a swipe straight in or out from the middle, or from the middle disc, still scrolls the page. `DialMark` is the small one on branch and subject pages.
 - Pages made only for the website use plain HTML tags with the `rr-` classes in `components/web/site-css.ts`.
 - `components/web/SubjectTable.tsx` is the main piece: one row per subject, and its papers open from the row.
   The home page (also its search) and branch pages use it.

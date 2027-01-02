@@ -133,7 +133,8 @@ export const SITE_CSS = `
 .rr-hero>*{grid-column:2;min-width:0}
 .rr-hero h1{padding-top:12px}
 .rr-hero>.rr-dial{grid-column:1;grid-row:1/3}
-.rr-dial{position:sticky;top:16px;width:100%;aspect-ratio:1;container-type:inline-size}
+.rr-dial{position:sticky;top:16px;width:100%;aspect-ratio:1;container-type:inline-size;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rr-dial:has(.rr-held),.rr-dial:has(.rr-held) button{cursor:grabbing}
 .rr-dial svg,.rr-ring{position:absolute;inset:0;width:100%;height:100%}
 .rr-dial path,.rr-mark path{stroke:${c.text};stroke-width:2;fill:none}
 .rr-rim{fill:none;stroke:${c.text};stroke-width:3}
@@ -141,6 +142,7 @@ export const SITE_CSS = `
 .rr-hubdisc{fill:${c.text}}
 .rr-ring{pointer-events:none;transition:transform .7s cubic-bezier(.3,.9,.25,1)}
 .rr-ring button{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:${c.text};font-family:${DISPLAY};pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%) rotate(var(--turn));transition:transform .7s cubic-bezier(.3,.9,.25,1),background .2s,color .2s}
+.rr-ring.rr-held,.rr-ring.rr-held button{transition:background .2s,color .2s}
 .rr-ring button:hover{text-decoration:underline;text-underline-offset:4px}
 .rr-ring-branch button{width:max(54px,14cqw);height:max(54px,14cqw);font-size:max(12px,3.2cqw)}
 .rr-ring-sem button{width:max(44px,9.7cqw);height:max(44px,9.7cqw);font-size:max(14px,3.4cqw)}
