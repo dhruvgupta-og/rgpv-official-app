@@ -1,7 +1,6 @@
 import React, { useEffect } from "react";
-import { ActivityIndicator, Linking, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@/lib/theme";
 import { useBookmarks } from "@/lib/bookmarks";
 import type { Branch, Subject } from "@/lib/rgpv-data";
@@ -13,17 +12,17 @@ import {
   subjectPath,
   unitNotesPath,
 } from "@shared/web-links";
-import { Breadcrumbs, PageHead, Pill, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
+import { Breadcrumbs, PageHead, SectionHeading, ShareButtons, SiteLink, StateBox, WebPage, useWebStyles } from "./ui";
+import { DialMark } from "./Dial";
 import { examLabel, openPaper } from "./open-paper";
 import { useColleges } from "./WebMidSem";
 import { sortPapersNewest, useAnalytics, useBranch, useBranchSubjects, useSubjectDetail, visiblePapers, type SubjectDetail } from "./subject-data";
 
-/** The website's subject page: exam prep, papers, syllabus units with notes, and other subjects. */
+/** The website's subject page: papers, revision links, syllabus units with notes, and other subjects. */
 export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch?: Branch }) {
-  const { colors } = useTheme();
   const s = useWebStyles();
   const { width } = useWindowDimensions();
-  const wide = width >= 860;
+  const wide = width > 760;
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const bookmarked = isBookmarked(subject.id);
 
@@ -50,36 +49,23 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
   const yearRange = years.length ? `${Math.min(...years)} to ${Math.max(...years)}` : "";
   const description = `${subject.code} ${subject.name} for RGPV ${branchLabel} semester ${subject.semester}: unit-wise syllabus, ${papers.length} previous year papers${yearRange ? ` (${yearRange})` : ""}, important questions and short notes.`;
 
-  const prepCards = [
-    {
-      icon: "target" as const,
-      title: "Predicted paper",
-      body: papers.length
-        ? `Built from the questions that came up most in ${papers.length} past papers.`
-        : "Appears once past papers are added.",
-      href: predictedPaperPath(subject),
-    },
-    {
-      icon: "star" as const,
-      title: "Important questions",
-      body: topics.length ? `${topics.length} topics ranked by how often they were asked.` : "Repeated questions first, then every unit.",
-      href: importantQuestionsPath(subject),
-    },
-    {
-      icon: "book-open" as const,
-      title: "Short notes",
-      body: units.length ? `${units.length} units of quick revision notes.` : "Notes appear once the syllabus is added.",
-      href: units.length ? unitNotesPath(subject, units[0].unitNumber) : undefined,
-    },
-    {
-      icon: "home" as const,
-      title: "Mid sem papers",
-      body: colleges.length
-        ? `Select your college to see its mid sem papers. ${colleges.length} colleges added.`
-        : "Select your college to see its mid sem papers.",
-      href: midSemPath(subject),
-    },
+  const revise = [
+    { title: "Important questions", note: topics.length ? `${topics.length} topics, most asked first` : "Most asked first", href: importantQuestionsPath(subject) },
+    { title: "Predicted paper", note: papers.length ? `From ${papers.length} past ${papers.length === 1 ? "paper" : "papers"}` : "Needs past papers first", href: predictedPaperPath(subject) },
+    ...(units.length ? [{ title: "Short notes", note: `Units 1 to ${units.length}`, href: unitNotesPath(subject, units[0].unitNumber) }] : []),
+    { title: "Mid sem papers", note: colleges.length ? `From ${colleges.length} ${colleges.length === 1 ? "college" : "colleges"}` : "Pick your college", href: midSemPath(subject) },
   ];
+
+  const reviseList = (
+    <div className="rr-side">
+      <h2>To revise</h2>
+      <ul>
+        {revise.map((r) => (
+          <li key={r.title}><SiteLink href={r.href}>{r.title}</SiteLink><span>{r.note}</span></li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <WebPage>
@@ -92,135 +78,89 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           { label: subject.code },
         ]}
       />
-
-      <View style={{ flexDirection: wide ? "row" : "column", gap: 16, alignItems: wide ? "flex-end" : "flex-start" }}>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Pill label={subject.code} tone="accent" />
-          <Text style={s.h1}>{subject.name}</Text>
-          <Text style={s.lead}>
-            {branch?.name || branchLabel} · Semester {subject.semester} · {papers.length} {papers.length === 1 ? "paper" : "papers"}
-            {units.length ? ` · ${units.length} units` : ""}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          <Pressable onPress={() => router.push(midSemPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, hovered && { opacity: 0.9 }]}>
-            <Feather name="file-text" size={15} color={colors.onPrimary} />
-            <Text style={s.primaryBtnText}>Mid Sem papers</Text>
-          </Pressable>
-          <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-            <Ionicons name={bookmarked ? "bookmark" : "bookmark-outline"} size={15} color={bookmarked ? colors.primary : colors.text} />
-            <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
-          </Pressable>
-          <ShareButtons title={`${subject.code} ${subject.name} – RGPV papers and syllabus`} />
-        </View>
-      </View>
-
-      <SectionHeading title="Preparing for the exam" subtitle="Start here if your exam is close" />
-      <View style={s.grid}>
-        {prepCards.map((c) => (
-          <Pressable
-            key={c.title}
-            disabled={!c.href}
-            onPress={() => c.href && router.push(c.href as any)}
-            style={({ hovered }: any) => [s.card, { flexBasis: 240, flexGrow: 1, padding: 18, gap: 8 }, hovered && c.href && { borderColor: colors.primary }]}
-          >
-            <View style={s.iconBox}>
-              <Feather name={c.icon} size={18} color={colors.primary} />
-            </View>
-            <Text style={s.strong}>{c.title}</Text>
-            <Text style={s.body}>{c.body}</Text>
-            {c.href ? <Text style={s.link}>Open →</Text> : null}
-          </Pressable>
-        ))}
-      </View>
-
-      <View nativeID="subject-papers" />
-      <SectionHeading title="Previous year papers" subtitle={papers.length ? `${papers.length} papers${yearRange ? `, ${yearRange}` : ""}` : undefined} />
-      {papers.length === 0 ? (
-        <StateBox icon="file-text" title="No papers yet" body="Papers for this subject will be added soon." />
-      ) : (
-        <View style={[s.card, { overflow: "hidden" }]}>
-          {papers.map((p, i) => (
-            <Pressable
-              key={p.id}
-              onPress={() => openPaper(p, subject)}
-              style={({ hovered }: any) => [s.row, i === papers.length - 1 && { borderBottomWidth: 0 }, hovered && s.rowHover]}
-            >
-              <View style={s.iconBox}>
-                <Feather name="file-text" size={18} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.strong}>
-                  {p.month} {p.year}
-                </Text>
-                <Text style={s.muted}>{examLabel(p.examType)} exam</Text>
-              </View>
-              <Text style={s.link}>{p.pdfPath ? "Open PDF" : "Coming soon"}</Text>
+      <div className="rr-top">
+        <div>
+          <h1>{subject.name}</h1>
+          <p className="rr-sub">{subject.code}, {branch?.name || branchLabel}, semester {subject.semester}</p>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
+            <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
+              <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
             </Pressable>
-          ))}
-        </View>
-      )}
-
-      <View nativeID="subject-syllabus" />
-      <SectionHeading title="Syllabus" subtitle={units.length ? "Official RGPV syllabus, unit by unit" : undefined} />
-      {units.length === 0 ? (
-        <StateBox icon="layers" title="Syllabus coming soon" body="The unit-wise syllabus for this subject hasn't been added yet." />
-      ) : (
-        <View style={{ gap: 12 }}>
-          {units.map((u) => (
-            <View key={u.id ?? u.unitNumber} style={[s.card, { padding: 18, gap: 10 }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <Pill label={`Unit ${u.unitNumber}`} />
-                <Text style={[s.strong, { flex: 1 }]}>{u.title}</Text>
-                <Pressable onPress={() => router.push(unitNotesPath(subject, u.unitNumber) as any)}>
-                  <Text style={s.link}>Unit {u.unitNumber} notes →</Text>
-                </Pressable>
-              </View>
-              <Text style={s.body}>{(u.topics || []).join(" · ")}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {(subject.videos || []).length > 0 && (
-        <>
-          <SectionHeading title="Video lectures" />
-          <View style={s.grid}>
-            {(subject.videos || []).map((v) => (
-              <Pressable
-                key={v.id}
-                onPress={() => Linking.openURL(v.url)}
-                style={({ hovered }: any) => [s.card, { flexBasis: 280, flexGrow: 1, padding: 16, flexDirection: "row", gap: 12, alignItems: "center" }, hovered && s.rowHover]}
-              >
-                <Ionicons name="logo-youtube" size={22} color="#FF0000" />
-                <Text style={[s.strong, { flex: 1 }]} numberOfLines={2}>
-                  {v.title}
-                </Text>
-              </Pressable>
-            ))}
+            <ShareButtons title={`${subject.code} ${subject.name} – RGPV papers and syllabus`} />
           </View>
-        </>
-      )}
+        </div>
+        <DialMark branch={branchLabel} sem={subject.semester} />
+      </div>
 
-      {siblings.length > 0 && (
-        <>
-          <SectionHeading title={`Other semester ${subject.semester} subjects`} subtitle={branch?.name} />
-          <View style={s.grid}>
-            {siblings.map((x: Subject) => (
-              <Pressable
-                key={x.id}
-                onPress={() => router.push(subjectPath(x) as any)}
-                style={({ hovered }: any) => [s.card, { flexBasis: 260, flexGrow: 1, padding: 14, gap: 6 }, hovered && { borderColor: colors.primary }]}
-              >
-                <Pill label={x.code} tone="muted" />
-                <Text style={s.strong} numberOfLines={2}>
-                  {x.name}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      )}
+      <div className="rr-subject">
+        <div>
+          <section id="subject-papers">
+            <SectionHeading title="Previous year papers" />
+            {papers.length === 0 ? (
+              <StateBox title="No papers yet" body="Papers for this subject will be added soon." />
+            ) : (
+              <div className="rr-dates">
+                {papers.map((p) => (
+                  <div key={p.id}>
+                    {p.pdfPath ? (
+                      <SiteLink className="rr-pdf" href={subjectPath(subject)} onOpen={() => { openPaper(p, subject); return false; }}>{p.month} {p.year}</SiteLink>
+                    ) : (
+                      <span className="rr-muted">{p.month} {p.year}</span>
+                    )}
+                    <span className="rr-where">{p.pdfPath ? `${examLabel(p.examType)} exam` : "Coming soon"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {!wide && reviseList}
+
+          <section id="subject-syllabus">
+            <SectionHeading title="Syllabus" />
+            {units.length === 0 ? (
+              <StateBox title="Syllabus coming soon" body="The unit-wise syllabus for this subject hasn't been added yet." />
+            ) : (
+              units.map((u) => (
+                <div key={u.id ?? u.unitNumber} className="rr-unit">
+                  <span aria-hidden="true">{u.unitNumber}</span>
+                  <div>
+                    <h3>{u.title}</h3>
+                    <p>{(u.topics || []).join(", ")}</p>
+                    <SiteLink className="rr-inline" href={unitNotesPath(subject, u.unitNumber)}>Unit {u.unitNumber} notes</SiteLink>
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+
+          {(subject.videos || []).length > 0 && (
+            <section>
+              <SectionHeading title="Video lectures" />
+              <table>
+                <tbody>
+                  {(subject.videos || []).map((v) => (
+                    <tr key={v.id}><td><a href={v.url} target="_blank" rel="noopener noreferrer">{v.title}</a></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </div>
+        <div>
+          {wide && reviseList}
+          {siblings.length > 0 && (
+            <div className="rr-side">
+              <h2>Semester {subject.semester} subjects</h2>
+              <ul>
+                {siblings.map((x: Subject) => (
+                  <li key={x.id}><SiteLink href={subjectPath(x)}>{x.name}</SiteLink><span>{x.code}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
     </WebPage>
   );
 }
@@ -240,7 +180,7 @@ export function WebSubjectById({ id }: { id: string }) {
   if (!subject) {
     return (
       <WebPage>
-        <StateBox icon="search" title="Subject not found" body="Pick your branch and semester on the home page to find the subject." />
+        <StateBox title="Subject not found" body="Pick your branch and semester on the home page to find the subject." />
       </WebPage>
     );
   }

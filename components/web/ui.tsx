@@ -2,10 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Head from "expo-router/head";
-import { Feather, Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme";
 import { WebFooter } from "./WebFooter";
-import { WEB_CONTENT_MAX_WIDTH } from "./WebHeader";
 
 export type Crumb = { label: string; href?: string };
 
@@ -26,44 +24,70 @@ export function PageHead({ title, description }: { title: string; description?: 
   );
 }
 
+/**
+ * A real link that moves inside the site without a reload.
+ * `onOpen` runs on a plain click; return false from it to stop the move (papers open their PDF instead).
+ */
+export function SiteLink({
+  href,
+  onOpen,
+  current,
+  className,
+  label,
+  children,
+}: {
+  href: string;
+  onOpen?: () => unknown;
+  current?: boolean;
+  className?: string;
+  label?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      className={className}
+      aria-label={label}
+      aria-current={current ? "page" : undefined}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        if (onOpen?.() === false) return;
+        router.push(href as any);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** A scrolling website page at the site's width, ending with the footer. */
 export function WebPage({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ flexGrow: 1 }}>
-      <View style={{ width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH, alignSelf: "center", paddingHorizontal: 20, paddingTop: 28, flexGrow: 1 }}>{children}</View>
-      <WebFooter band />
+      <main className="rr-page">{children}</main>
+      <WebFooter />
     </ScrollView>
   );
 }
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 10 }} accessibilityRole={"navigation" as any}>
-      {items.map((c, i) => {
-        const last = i === items.length - 1;
-        return (
-          <React.Fragment key={`${c.label}-${i}`}>
-            {c.href && !last ? (
-              <Pressable onPress={() => router.push(c.href as any)}>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: colors.primary }}>{c.label}</Text>
-              </Pressable>
-            ) : (
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: colors.textMuted }}>{c.label}</Text>
-            )}
-            {!last && <Feather name="chevron-right" size={13} color={colors.textMuted} />}
-          </React.Fragment>
-        );
-      })}
-    </View>
+    <nav aria-label="You are here" className="rr-crumbs rr-noprint">
+      {items.map((c, i) => (
+        <React.Fragment key={`${c.label}-${i}`}>
+          {i > 0 ? <i>/</i> : null}
+          {c.href && i < items.length - 1 ? <SiteLink href={c.href}>{c.label}</SiteLink> : <span>{c.label}</span>}
+        </React.Fragment>
+      ))}
+    </nav>
   );
 }
 
 /** WhatsApp share and Copy link for the current page. */
 export function ShareButtons({ title }: { title: string }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const styles = useWebStyles();
   const [copied, setCopied] = useState(false);
   if (Platform.OS !== "web" || typeof window === "undefined") return null;
   const url = window.location.href;
@@ -89,11 +113,9 @@ export function ShareButtons({ title }: { title: string }) {
   return (
     <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
       <Pressable onPress={shareWhatsApp} style={({ hovered }: any) => [styles.btn, hovered && styles.btnHover]} accessibilityLabel="Share on WhatsApp">
-        <Ionicons name="logo-whatsapp" size={16} color="#25D366" />
-        <Text style={styles.btnText}>WhatsApp</Text>
+        <Text style={styles.btnText}>Share on WhatsApp</Text>
       </Pressable>
       <Pressable onPress={copyLink} style={({ hovered }: any) => [styles.btn, hovered && styles.btnHover]} accessibilityLabel="Copy link">
-        <Feather name={copied ? "check" : "link"} size={15} color={copied ? colors.success : colors.text} />
         <Text style={styles.btnText}>{copied ? "Copied" : "Copy link"}</Text>
       </Pressable>
     </View>
@@ -101,37 +123,33 @@ export function ShareButtons({ title }: { title: string }) {
 }
 
 export function SectionHeading({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
-  const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginTop: 48, marginBottom: 18 }}>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={{ fontFamily: "Figtree_800ExtraBold", fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: colors.text }}>{title}</Text>
-        {subtitle ? <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted, marginTop: 4 }}>{subtitle}</Text> : null}
-      </View>
+    <div className="rr-head">
+      <h2>{title}</h2>
+      {subtitle ? <span className="rr-muted">{subtitle}</span> : null}
       {right}
-    </View>
+    </div>
   );
 }
 
-export function Pill({ label, tone = "primary" }: { label: string; tone?: "primary" | "accent" | "warning" | "danger" | "muted" }) {
-  const { colors } = useTheme();
-  const color =
-    tone === "accent" ? colors.accent : tone === "warning" ? colors.warning : tone === "danger" ? colors.danger : tone === "muted" ? colors.textMuted : colors.primary;
+/** A row of choices where one is selected. */
+export function Choices<T extends string | number | null>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + "1F", alignSelf: "flex-start" }}>
-      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color }}>{label}</Text>
-    </View>
+    <div className="rr-seg rr-auto">
+      {options.map((o) => (
+        <button key={String(o.value)} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
   );
 }
 
-/** Centered message for loading, empty and not-found states. */
-export function StateBox({ icon, title, body, action }: { icon: any; title: string; body?: string; action?: React.ReactNode }) {
+/** Plain message for loading, empty and not-found states. */
+export function StateBox({ title, body, action }: { title: string; body?: string; action?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center", paddingVertical: 48, paddingHorizontal: 20, gap: 8, borderRadius: 16, backgroundColor: colors.card }}>
-      <Feather name={icon} size={30} color={colors.textMuted} />
-      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.text, textAlign: "center" }}>{title}</Text>
-      {body ? <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted, textAlign: "center", maxWidth: 520 }}>{body}</Text> : null}
+    <View style={{ paddingVertical: 20, gap: 4, alignItems: "flex-start" }}>
+      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text }}>{title}</Text>
+      {body ? <Text style={{ fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 24, color: colors.textSecondary, maxWidth: 620 }}>{body}</Text> : null}
       {action}
     </View>
   );
@@ -144,60 +162,17 @@ export function useWebStyles() {
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    btn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 7,
-      height: 44,
-      paddingHorizontal: 12,
-      borderRadius: 9,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.card,
-    },
-    btnHover: { backgroundColor: colors.cardLight },
-    btnText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.text },
-    primaryBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      height: 44,
-      paddingHorizontal: 16,
-      borderRadius: 10,
-      backgroundColor: colors.primary,
-    },
-    primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.onPrimary },
-    card: {
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.card,
-      backgroundColor: colors.card,
-    },
-    h1: { fontFamily: "Figtree_800ExtraBold", fontSize: 42, lineHeight: 46, letterSpacing: -1, color: colors.text },
-    lead: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 26, color: colors.textSecondary },
-    body: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 23, color: colors.textSecondary },
-    strong: { fontFamily: "Inter_700Bold", fontSize: 17, color: colors.text },
-    muted: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
-    link: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 14,
-      paddingHorizontal: 18,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.cardBorder,
-    },
-    rowHover: { backgroundColor: colors.cardLight },
-    iconBox: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
-      backgroundColor: colors.primary + "1A",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    btn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.cardLight },
+    btnHover: { backgroundColor: colors.cardBorder },
+    btnText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.text },
+    primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.primary },
+    primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
+    block: { borderBottomWidth: 1, borderBottomColor: colors.cardBorder, paddingVertical: 18, gap: 8 },
+    body: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 25, color: colors.textSecondary },
+    strong: { fontFamily: "Inter_600SemiBold", fontSize: 17, lineHeight: 24, color: colors.text },
+    muted: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    link: { fontFamily: "Inter_500Medium", fontSize: 17, color: colors.text },
+    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+    rowHover: { opacity: 0.7 },
   });
 }

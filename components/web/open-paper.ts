@@ -6,7 +6,7 @@ import { ensureProfileComplete } from "@/lib/profile-guard";
 import type { Paper, Subject } from "@/lib/rgpv-data";
 
 export function paperTitle(paper: Paper, subject?: Pick<Subject, "code" | "name">) {
-  return subject ? `${subject.code} ${subject.name} · ${paper.month} ${paper.year}` : `${paper.month} ${paper.year}`;
+  return subject ? `${subject.code} ${subject.name}, ${paper.month} ${paper.year}` : `${paper.month} ${paper.year}`;
 }
 
 /** Opens a paper the same way the app does: the PDF viewer, or its subject when there is no PDF yet. */

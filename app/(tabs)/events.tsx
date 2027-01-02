@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
+import { WEB_GUTTER, WebFooter } from "@/components/web/WebFooter";
 import { apiRequest } from "@/lib/query-client";
 import { getStoredProfile, isStoredProfileComplete } from "@/lib/profile-storage";
 
@@ -67,9 +68,11 @@ export default function EventsScreen() {
     },
   });
 
+  // On the website blue is only for links that open a paper.
+  const openColor = Platform.OS === "web" ? colors.text : colors.accent;
   const typeColor = (type?: string) => {
     if (type === 'Deadline') return colors.danger;
-    if (type === 'Hackathon' || type === 'Workshop') return colors.accent;
+    if (type === 'Hackathon' || type === 'Workshop') return openColor;
     return colors.primary;
   };
 
@@ -118,7 +121,7 @@ export default function EventsScreen() {
         <FlatList
           data={events}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 }]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 0 : 100 }]}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.card}
@@ -127,7 +130,7 @@ export default function EventsScreen() {
             >
               <View style={styles.cardTop}>
                 <Text style={styles.title}>{item.title}</Text>
-                <View style={[styles.tag, { backgroundColor: typeColor(item.type) + '20' }]}>
+                <View style={[styles.tag, Platform.OS !== "web" && { backgroundColor: typeColor(item.type) + '20' }]}>
                   <Text style={[styles.tagText, { color: typeColor(item.type) }]}>{item.type || 'Event'}</Text>
                 </View>
               </View>
@@ -147,7 +150,7 @@ export default function EventsScreen() {
               <View style={styles.cardFooter}>
                 <Text style={[
                   styles.regStatus,
-                  { color: (item.registrationOpen === false || (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations)) ? colors.textMuted : colors.accent }
+                  { color: (item.registrationOpen === false || (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations)) ? colors.textMuted : openColor }
                 ]}>
                   {item.registrationOpen === false ? 'Registration Closed' : 
                    (item.maxRegistrations && item.registrationCount && item.registrationCount >= item.maxRegistrations) ? 'Slots Full' : 'Registration Open'}
@@ -160,9 +163,11 @@ export default function EventsScreen() {
               </View>
             </TouchableOpacity>
           )}
+          ListFooterComponent={Platform.OS === "web" ? <WebFooter inset /> : null}
+          ListFooterComponentStyle={Platform.OS === "web" ? { marginTop: "auto" } : undefined}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />
+              {Platform.OS !== "web" && <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />}
               <Text style={styles.emptyTitle}>No events scheduled</Text>
               <Text style={styles.emptySubtext}>Upcoming college events will appear here</Text>
             </View>
@@ -301,7 +306,7 @@ export default function EventsScreen() {
 }
 
 function makeStyles(colors: any) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
     headerTitle: { fontFamily: "Inter_700Bold", fontSize: 26, color: colors.text },
@@ -336,4 +341,24 @@ function makeStyles(colors: any) {
     posterWrap: { width: '100%', aspectRatio: 16/9, borderRadius: 12, overflow: 'hidden', marginBottom: 16, backgroundColor: colors.backgroundLight },
     poster: { width: '100%', height: '100%' },
   });
+  if (Platform.OS !== "web") return styles;
+  // The website uses open rows and soft fields in place of cards.
+  return { ...styles, ...StyleSheet.create({
+    header: { paddingHorizontal: WEB_GUTTER as any, paddingTop: 20, paddingBottom: 24 },
+    headerTitle: { fontFamily: "Michroma_400Regular", fontSize: 32, lineHeight: 44, letterSpacing: -0.6, color: colors.text, marginTop: 20 },
+    listContent: { flexGrow: 1, paddingHorizontal: WEB_GUTTER as any },
+    card: { paddingVertical: 20, gap: 6, borderTopWidth: 1, borderTopColor: colors.cardBorder },
+    emptyState: { paddingTop: 24, gap: 4 },
+    emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
+    emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },
+    title: { fontFamily: "Inter_600SemiBold", fontSize: 18, color: colors.text, flex: 1 },
+    desc: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 24, color: colors.textSecondary },
+    tag: { backgroundColor: "transparent" },
+    tagText: { fontFamily: "Inter_500Medium", fontSize: 15 },
+    metaText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textMuted },
+    regStatus: { fontFamily: "Inter_500Medium", fontSize: 15 },
+    sheet: { width: "100%", maxWidth: 640, maxHeight: "90%", alignSelf: "center", backgroundColor: colors.card },
+    input: { height: 50, paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.cardLight, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
+    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 24, alignItems: "center", backgroundColor: colors.primary },
+  }) } as unknown as typeof styles;
 }

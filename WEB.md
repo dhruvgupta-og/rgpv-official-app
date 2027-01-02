@@ -56,12 +56,18 @@ web development against a separate backend.
   PDF viewer, instead of storing the file on the device.
 - Analytics ids are kept in `localStorage`, because `expo-secure-store` has no web version.
 
-## Website look (Dec 2026, "night desk")
+## Website look (Jan 2027, "Dial")
 
-- The website has its own palette (`WebColors` in `constants/colors.ts`) and font (Figtree, `lib/app-fonts.web.ts`).
-  It has one dark theme and no light/dark switch. The phone app keeps its own colours, font and light/dark modes.
-- Text and icons on a `colors.primary` button use `colors.onPrimary`, because the website's primary colour is light.
-- The home page is `components/web/WebHome.tsx`; its picture is `components/web/DeskScene.tsx`.
+- Silver page, near-black text, and one dark band at the bottom. Blue marks the chosen semester, main buttons and
+  links that open a paper (`rr-pdf`). Colours are `WebColors` in `constants/colors.ts`.
+- Headings are Michroma (`Michroma_400Regular`), everything else is Instrument Sans (`lib/app-fonts.web.ts`).
+  The phone app keeps its own colours, font and light/dark modes.
+- `components/web/Dial.tsx` is the dial on the home page: the outer ring picks the branch, the inner ring the semester,
+  and both turn to the arrow. `DialMark` is the small one on branch and subject pages.
+- Pages made only for the website use plain HTML tags with the `rr-` classes in `components/web/site-css.ts`.
+- `components/web/SubjectTable.tsx` is the main piece: one row per subject, and its papers open from the row.
+  The home page (also its search) and branch pages use it.
+- Text and icons on a `colors.primary` button use `colors.onPrimary`.
 
 ## Website pages (Dec 2026)
 

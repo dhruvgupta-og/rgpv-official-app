@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
+import { WEB_GUTTER, WebFooter } from "@/components/web/WebFooter";
 
 type NotificationItem = {
   id: number;
@@ -24,7 +25,7 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: (Platform.OS === "web" ? 12 : insets.top) + 12 }]}>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={styles.headerTitle}>{Platform.OS === "web" ? "Alerts" : "Notifications"}</Text>
       </View>
 
       <FlatList
@@ -32,7 +33,7 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 },
+          { paddingBottom: Platform.OS === "web" ? 0 : 100 },
         ]}
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -43,9 +44,11 @@ export default function NotificationsScreen() {
             ) : null}
           </View>
         )}
+        ListFooterComponent={Platform.OS === "web" ? <WebFooter inset /> : null}
+          ListFooterComponentStyle={Platform.OS === "web" ? { marginTop: "auto" } : undefined}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="notifications-outline" size={48} color={colors.textMuted} />
+            {Platform.OS !== "web" && <Ionicons name="notifications-outline" size={48} color={colors.textMuted} />}
             <Text style={styles.emptyTitle}>No notifications yet</Text>
             <Text style={styles.emptySubtext}>Messages from admin will appear here</Text>
           </View>
@@ -109,7 +112,7 @@ const baseStyles = {
 };
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     ...baseStyles,
     container: { ...baseStyles.container, backgroundColor: colors.background },
     header: { ...baseStyles.header, borderBottomColor: colors.cardBorder },
@@ -121,4 +124,18 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     emptyTitle: { ...baseStyles.emptyTitle, color: colors.textSecondary },
     emptySubtext: { ...baseStyles.emptySubtext, color: colors.textMuted },
   });
+  if (Platform.OS !== "web") return styles;
+  // The website uses open rows and soft fields in place of cards.
+  return { ...styles, ...StyleSheet.create({
+    header: { paddingHorizontal: WEB_GUTTER as any, paddingTop: 20, paddingBottom: 24 },
+    headerTitle: { fontFamily: "Michroma_400Regular", fontSize: 32, lineHeight: 44, letterSpacing: -0.6, color: colors.text, marginTop: 20 },
+    listContent: { flexGrow: 1, paddingHorizontal: WEB_GUTTER as any },
+    card: { paddingVertical: 20, gap: 6, borderTopWidth: 1, borderTopColor: colors.cardBorder },
+    emptyState: { paddingTop: 24, gap: 4 },
+    emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
+    emptySubtext: { fontFamily: "Inter_400Regular", fontSize: 16, color: colors.textSecondary },
+    title: { fontFamily: "Inter_600SemiBold", fontSize: 18, color: colors.text },
+    body: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 24, color: colors.textSecondary },
+    time: { fontFamily: "Inter_400Regular", fontSize: 14, color: colors.textMuted },
+  }) } as unknown as typeof styles;
 }

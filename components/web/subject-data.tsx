@@ -81,12 +81,11 @@ export function SubjectFromLink({ children }: { children: (subject: SubjectDetai
     return (
       <WebPage>
         <StateBox
-          icon="search"
           title="Subject not found"
           body="This link may be old. Pick your branch and semester on the home page to find the subject."
           action={
             <Pressable onPress={() => router.replace("/")} style={{ marginTop: 8 }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.primary }}>Go to the home page →</Text>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.primary, textDecorationLine: "underline" }}>Go to the home page</Text>
             </Pressable>
           }
         />

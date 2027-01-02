@@ -1,13 +1,11 @@
 import React, { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Feather } from "@expo/vector-icons";
-import { useTheme } from "@/lib/theme";
 import type { Branch, PyqImportantTopic } from "@/lib/rgpv-data";
 import { branchPath, importantQuestionsPath, subjectPath } from "@shared/web-links";
-import { Breadcrumbs, PageHead, Pill, ShareButtons, WebPage, useWebStyles } from "./ui";
+import { Breadcrumbs, PageHead, ShareButtons, WebPage, useWebStyles } from "./ui";
 import { visiblePapers, type SubjectDetail } from "./subject-data";
-import { AnalysisStatus, askedText, priorityTone, unitNumberOf, useImportantTopics } from "./WebImportantQuestions";
+import { AnalysisStatus, askedText, unitNumberOf, useImportantTopics } from "./WebImportantQuestions";
 
 /** RGPV holds main exams around May–June and Nov–Dec. */
 function nextExamLabel(now = new Date()) {
@@ -46,7 +44,6 @@ function buildPredictedPaper(topics: PyqImportantTopic[], unitCount: number): Pa
 }
 
 export function WebPredictedPaper({ subject, branch }: { subject: SubjectDetail; branch?: Branch }) {
-  const { colors } = useTheme();
   const s = useWebStyles();
   const branchLabel = branch?.shortName || subject.branchId.toUpperCase();
   const paperCount = visiblePapers(subject.papers).length;
@@ -70,72 +67,59 @@ export function WebPredictedPaper({ subject, branch }: { subject: SubjectDetail;
           { label: "Predicted paper" },
         ]}
       />
-      <Text style={s.h1}>Predicted paper · {exam}</Text>
-      <Text style={[s.lead, { marginTop: 8 }]}>
-        {subject.code} {subject.name}. Built from the topics that repeat most in {sourceCount} past {sourceCount === 1 ? "paper" : "papers"}. It is a prediction, not a guarantee, so study the full syllabus too.
-      </Text>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+      <h1>Predicted paper, {exam}</h1>
+      <p className="rr-sub">
+        {subject.code} {subject.name}. Made from the topics asked most in {sourceCount} past {sourceCount === 1 ? "paper" : "papers"}. The real paper can be different, so study the full syllabus too.
+      </p>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => router.push(importantQuestionsPath(subject) as any)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-          <Feather name="star" size={15} color={colors.text} />
           <Text style={s.btnText}>All important questions</Text>
         </Pressable>
         <Pressable onPress={() => typeof window !== "undefined" && window.print()} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-          <Feather name="printer" size={15} color={colors.text} />
           <Text style={s.btnText}>Print</Text>
         </Pressable>
         <ShareButtons title={`${subject.code} ${subject.name} predicted paper ${exam}`} />
       </View>
 
-      <View style={{ marginTop: 28 }}>
-        {!analytics || !questions.length ? (
-          <AnalysisStatus loading={loading} progress={progress} problem={problem} paperCount={paperCount} />
-        ) : (
-          <View style={[s.card, { padding: 24, gap: 22 }]}>
-            <View style={{ alignItems: "center", gap: 4, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.cardBorder }}>
-              <Text style={s.muted}>B.Tech · Semester {subject.semester} · {branch?.name || branchLabel}</Text>
-              <Text style={[s.strong, { fontSize: 18, textAlign: "center" }]}>
-                {subject.code} {subject.name}
-              </Text>
-              <Text style={s.muted}>Predicted for the {exam} exam · Attempt all questions, one per unit</Text>
-            </View>
-            {questions.map((q, qi) => (
-              <View key={qi} style={{ gap: 10 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Text style={[s.strong, { fontSize: 16 }]}>Q{qi + 1}.</Text>
-                  {q.unit ? <Pill label={`UNIT ${q.unit}`} /> : <Pill label="OTHER TOPICS" tone="muted" />}
-                </View>
-                {q.parts.map((part, pi) => (
-                  <View key={pi} style={{ gap: 6, paddingLeft: 14 }}>
-                    <QuestionLine label={`${String.fromCharCode(97 + pi)})`} topic={part.topic} paperCount={sourceCount} />
-                    {part.alternative ? (
-                      <>
-                        <Text style={[s.muted, { paddingLeft: 26, fontFamily: "Inter_600SemiBold" }]}>OR</Text>
-                        <QuestionLine label="" topic={part.alternative} paperCount={sourceCount} />
-                      </>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
+      {!analytics || !questions.length ? (
+        <AnalysisStatus loading={loading} progress={progress} problem={problem} paperCount={paperCount} />
+      ) : (
+        <article className="rr-exam">
+          <header>
+            <p>B.Tech, semester {subject.semester}, {branch?.name || branchLabel}</p>
+            <h2>{subject.code} {subject.name}</h2>
+            <p>Predicted for {exam}. Attempt all questions, one from each unit.</p>
+          </header>
+          {questions.map((q, qi) => (
+            <section key={qi}>
+              <h3>{qi + 1}. {q.unit ? `Unit ${q.unit}` : "Other topics"}</h3>
+              {q.parts.map((part, pi) => (
+                <React.Fragment key={pi}>
+                  <QuestionLine label={`${String.fromCharCode(97 + pi)})`} topic={part.topic} paperCount={sourceCount} />
+                  {part.alternative ? (
+                    <>
+                      <p className="rr-or">OR</p>
+                      <QuestionLine label="" topic={part.alternative} paperCount={sourceCount} />
+                    </>
+                  ) : null}
+                </React.Fragment>
+              ))}
+            </section>
+          ))}
+        </article>
+      )}
     </WebPage>
   );
 }
 
 function QuestionLine({ label, topic, paperCount }: { label: string; topic: PyqImportantTopic; paperCount: number }) {
-  const s = useWebStyles();
   return (
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <Text style={[s.strong, { width: 16 }]}>{label}</Text>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={s.body}>{topic.sampleQuestion || `Explain ${topic.topic}.`}</Text>
-        <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          {topic.priority ? <Pill label={topic.priority.toUpperCase()} tone={priorityTone(topic.priority) as any} /> : null}
-          <Text style={s.muted}>{askedText(topic, paperCount)}</Text>
-        </View>
-      </View>
-    </View>
+    <div className="rr-q">
+      <span>{label}</span>
+      <div>
+        {topic.sampleQuestion || `Explain ${topic.topic}.`}
+        <span className="rr-where">{askedText(topic, paperCount)}</span>
+      </div>
+    </div>
   );
 }

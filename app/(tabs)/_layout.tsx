@@ -43,6 +43,7 @@ function ClassicTabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        ...(isWeb && { sceneStyle: { backgroundColor: colors.background } }),
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         // The website navigates with its top bar, so it has no bottom tab bar.

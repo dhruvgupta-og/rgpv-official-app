@@ -4,14 +4,10 @@ import { router } from "expo-router";
 import { useTheme } from "@/lib/theme";
 import type { Branch, PyqImportantTopic } from "@/lib/rgpv-data";
 import { branchPath, predictedPaperPath, subjectPath } from "@shared/web-links";
-import { Breadcrumbs, PageHead, Pill, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
+import { Breadcrumbs, Choices, PageHead, SectionHeading, ShareButtons, StateBox, WebPage, useWebStyles } from "./ui";
 import { useAnalytics, usePaperQuestions, visiblePapers, type SubjectDetail } from "./subject-data";
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
-
-export function priorityTone(p?: string) {
-  return p === "high" ? "danger" : p === "medium" ? "warning" : "muted";
-}
 
 /** "Unit 3", "3", "unit-3" → 3 */
 export function unitNumberOf(unit?: string) {
@@ -52,15 +48,14 @@ export function AnalysisStatus({ loading, progress, problem, paperCount }: { loa
   if (loading) {
     return (
       <StateBox
-        icon="loader"
-        title="Reading the past papers…"
+        title="Reading the past papers"
         body={progress ? `${progress.done} of ${progress.total} papers read. This takes a minute the first time.` : "This takes a minute the first time."}
         action={<ActivityIndicator color={colors.primary} style={{ marginTop: 8 }} />}
       />
     );
   }
-  if (!paperCount) return <StateBox icon="file-text" title="No past papers yet" body="Important questions appear once papers for this subject are added." />;
-  return <StateBox icon="alert-circle" title="Not ready yet" body={problem || "Important questions for this subject aren't ready yet. Please check back later."} />;
+  if (!paperCount) return <StateBox title="No past papers yet" body="Important questions appear once papers for this subject are added." />;
+  return <StateBox title="Not ready yet" body={problem || "Important questions for this subject aren't ready yet. Please check back later."} />;
 }
 
 export function WebImportantQuestions({ subject, branch }: { subject: SubjectDetail; branch?: Branch }) {
@@ -106,110 +101,80 @@ export function WebImportantQuestions({ subject, branch }: { subject: SubjectDet
           { label: "Important questions" },
         ]}
       />
-      <Text style={s.h1}>{subject.name} important questions</Text>
-      <Text style={[s.lead, { marginTop: 8 }]}>
-        Repeated questions first, ranked by how often they were asked in {paperCount} past {paperCount === 1 ? "paper" : "papers"}.
-      </Text>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+      <h1>Important questions</h1>
+      <p className="rr-sub">{subject.code} {subject.name}. Most asked first, counted from {paperCount} past {paperCount === 1 ? "paper" : "papers"}.</p>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
         <Pressable onPress={() => router.push(predictedPaperPath(subject) as any)} style={({ hovered }: any) => [s.primaryBtn, hovered && { opacity: 0.9 }]}>
-          <Text style={s.primaryBtnText}>See the predicted paper →</Text>
+          <Text style={s.primaryBtnText}>Predicted paper</Text>
         </Pressable>
         <ShareButtons title={`${subject.code} ${subject.name} important questions`} />
       </View>
 
       {!analytics ? (
-        <View style={{ marginTop: 28 }}>
-          <AnalysisStatus loading={loading} progress={progress} problem={problem} paperCount={paperCount} />
-        </View>
+        <AnalysisStatus loading={loading} progress={progress} problem={problem} paperCount={paperCount} />
       ) : (
         <>
-          {(analytics as any).summary ? (
-            <View style={[s.card, { padding: 18, marginTop: 24, borderLeftWidth: 4, borderLeftColor: colors.primary }]}>
-              <Text style={s.body}>{(analytics as any).summary}</Text>
-            </View>
-          ) : null}
-          <SectionHeading title="Most repeated" subtitle={`${topics.length} topics`} />
+          {(analytics as any).summary ? <p className="rr-note" style={{ paddingTop: 20 }}>{(analytics as any).summary}</p> : null}
+          <SectionHeading title="Most asked" subtitle={`${topics.length} topics`} />
           {unitsInTopics.length > 1 && (
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-              {[null, ...unitsInTopics].map((u) => {
-                const active = unitFilter === u;
-                return (
-                  <Pressable
-                    key={String(u)}
-                    onPress={() => setUnitFilter(u)}
-                    style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 8,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: active ? colors.primary : colors.cardBorder,
-                      backgroundColor: active ? colors.primary + "1F" : colors.card,
-                    }}
-                  >
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: active ? colors.primary : colors.text }}>
-                      {u == null ? "All units" : `Unit ${u}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <div className="rr-noprint" style={{ margin: "4px 0 10px" }}>
+              <Choices
+                value={unitFilter}
+                onChange={setUnitFilter}
+                options={[{ value: null, label: "All units" }, ...unitsInTopics.map((u) => ({ value: u as number | null, label: `Unit ${u}` }))]}
+              />
+            </div>
           )}
-          <View style={[s.card, { overflow: "hidden" }]}>
-            {shown.map((t, i) => (
-              <View key={`${t.topic}-${i}`} style={[s.row, { alignItems: "flex-start" }, i === shown.length - 1 && { borderBottomWidth: 0 }]}>
-                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: colors.textMuted, width: 26 }}>{i + 1}.</Text>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-                    {t.priority ? <Pill label={t.priority.toUpperCase()} tone={priorityTone(t.priority) as any} /> : null}
-                    {t.unit ? <Pill label={t.unit.toUpperCase()} /> : null}
-                  </View>
-                  <Text style={s.strong}>{t.sampleQuestion || t.topic}</Text>
-                  <Text style={s.muted}>
-                    {t.sampleQuestion ? `${t.topic} · ` : ""}
-                    {askedText(t, analytics.sourcePaperCount || paperCount)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
+          <table>
+            <tbody>
+              {shown.map((t, i) => (
+                <tr key={`${t.topic}-${i}`}>
+                  <td className="rr-muted" style={{ width: 40 }}>{i + 1}</td>
+                  <td>
+                    <strong>{t.sampleQuestion || t.topic}</strong>
+                    <span className="rr-where">
+                      {[t.unit, t.sampleQuestion && t.topic, askedText(t, analytics.sourcePaperCount || paperCount), t.priority === "high" && "high priority"].filter(Boolean).join(", ")}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           {(analytics.units || []).length > 0 && (
             <>
-              <SectionHeading title="Marks by unit" subtitle="Share of past questions from each unit" />
-              <View style={[s.card, { padding: 18, gap: 14 }]}>
-                {(analytics.units || []).map((u) => (
-                  <View key={u.unit} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                      <Text style={s.strong}>{u.unit}</Text>
-                      <Text style={s.muted}>{Math.round(u.percentage || 0)}%</Text>
-                    </View>
-                    <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.cardLight, overflow: "hidden" }}>
-                      <View style={{ height: 8, width: `${Math.min(100, Math.max(2, u.percentage || 0))}%`, backgroundColor: colors.primary, borderRadius: 4 }} />
-                    </View>
-                  </View>
-                ))}
-              </View>
+              <SectionHeading title="Which units come up most" subtitle="Share of past questions" />
+              <table>
+                <tbody>
+                  {(analytics.units || []).map((u) => (
+                    <tr key={u.unit}>
+                      <td style={{ width: 90 }}>{u.unit}</td>
+                      <td style={{ verticalAlign: "middle" }}>
+                        <div className="rr-meter" style={{ width: `${Math.min(100, Math.max(1, u.percentage || 0))}%` }} />
+                      </td>
+                      <td className="rr-num" style={{ width: 56 }}>{Math.round(u.percentage || 0)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </>
           )}
 
-          {questionsByUnit.length > 0 && (
-            <>
-              <SectionHeading title="Every question, unit by unit" subtitle="As asked in the past papers" />
-              <View style={{ gap: 12 }}>
-                {questionsByUnit.map(([unit, qs]) => (
-                  <View key={unit} style={[s.card, { padding: 18, gap: 10 }]}>
-                    <Text style={s.strong}>{unit}</Text>
-                    {qs.map((q, i) => (
-                      <View key={i} style={{ flexDirection: "row", gap: 10 }}>
-                        <Text style={[s.muted, { width: 96 }]}>{q.paper}</Text>
-                        <Text style={[s.body, { flex: 1 }]}>{q.text}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ))}
-              </View>
-            </>
-          )}
+          {questionsByUnit.map(([unit, qs]) => (
+            <section key={unit}>
+              <SectionHeading title={`${unit === "Other" ? "Other questions" : `${unit} questions`}`} subtitle="As asked in past papers" />
+              <table>
+                <tbody>
+                  {qs.map((q, i) => (
+                    <tr key={i}>
+                      <td className="rr-muted" style={{ width: 104 }}>{q.paper}</td>
+                      <td>{q.text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
         </>
       )}
     </WebPage>
