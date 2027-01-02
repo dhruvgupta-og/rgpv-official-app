@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
 import type { Paper } from "@/lib/rgpv-data";
 import { branchPath, parseSemSlug } from "@shared/web-links";
+import { DialMark } from "./Dial";
 import { SubjectTable } from "./SubjectTable";
 import { useBranch, useBranchSubjects } from "./subject-data";
 import { Breadcrumbs, PageHead, StateBox, WebPage } from "./ui";
@@ -51,8 +52,13 @@ export function WebBranch() {
           ...(sem ? [{ label: `Semester ${sem}` }] : []),
         ]}
       />
-      <h1>{title}</h1>
-      <p className="rr-sub">{branch.name}</p>
+      <div className="rr-top">
+        <div>
+          <h1>{title}</h1>
+          <p className="rr-sub">{branch.name}</p>
+        </div>
+        <DialMark branch={branch.shortName} sem={sem} />
+      </div>
       <div className="rr-pick">
         <span>Semester</span>
         <div className="rr-seg rr-nine">

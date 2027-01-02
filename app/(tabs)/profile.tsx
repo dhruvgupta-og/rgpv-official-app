@@ -3,7 +3,7 @@ import { useFocusEffect, router } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { branchTint, useTheme } from "@/lib/theme";
-import { WebFooter } from "@/components/web/WebFooter";
+import { WEB_GUTTER, WebFooter } from "@/components/web/WebFooter";
 import { useQuery } from "@tanstack/react-query";
 import type { Branch, Subject } from "@/lib/rgpv-data";
 import { Feather } from "@expo/vector-icons";
@@ -324,7 +324,7 @@ export default function ProfileScreen() {
     <ScrollView
       contentContainerStyle={[
         styles.container,
-        { paddingTop: insets.top + 16, paddingBottom: bottomOffset },
+        { paddingTop: insets.top + 16, paddingBottom: Platform.OS === "web" ? 0 : bottomOffset },
       ]}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
@@ -965,14 +965,14 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   if (Platform.OS !== "web") return styles;
   // The website uses open rows and soft fields in place of cards.
   return { ...styles, ...StyleSheet.create({
-    container: { paddingHorizontal: 20, backgroundColor: colors.background, flexGrow: 1, width: "100%", maxWidth: 760 },
-    webTitle: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, marginTop: 20, marginBottom: 12, color: colors.text },
+    container: { paddingLeft: WEB_GUTTER as any, paddingRight: `max(20px, calc(100% - ${WEB_GUTTER} - 720px))` as any, backgroundColor: colors.background, flexGrow: 1 },
+    webTitle: { fontFamily: "Michroma_400Regular", fontSize: 32, lineHeight: 44, letterSpacing: -0.6, marginTop: 20, marginBottom: 12, color: colors.text },
     card: { gap: 14, marginBottom: 24 },
     sectionTitle: { fontFamily: "Inter_600SemiBold", fontSize: 19, color: colors.text, marginTop: 20 },
     subText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textSecondary },
-    input: { height: 52, borderRadius: 10, backgroundColor: colors.cardLight, paddingHorizontal: 16, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },
+    input: { height: 52, borderRadius: 24, backgroundColor: colors.cardLight, paddingHorizontal: 16, fontFamily: "Inter_400Regular", fontSize: 16, color: colors.text },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    cardItem: { flexBasis: 300, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight },
+    cardItem: { flexBasis: 300, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.cardLight },
     cardItemActive: { backgroundColor: colors.primary },
     cardIcon: { width: 48 },
     cardIconActive: { width: 48 },
@@ -981,10 +981,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     cardTextActive: { color: colors.onPrimary },
     cardText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: colors.text },
     semesterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    semesterChip: { flexBasis: 70, flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.cardLight },
+    semesterChip: { flexBasis: 70, flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: colors.cardLight },
     semesterText: { fontFamily: "Inter_500Medium", fontSize: 16, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 10, backgroundColor: colors.primary },
-    deleteBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 10, backgroundColor: colors.danger },
+    primaryBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 24, backgroundColor: colors.primary },
+    deleteBtn: { flexDirection: "row", alignSelf: "flex-start", alignItems: "center", gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 24, backgroundColor: colors.danger },
     primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.onPrimary },
     detailsCard: { marginTop: 20 },
     detailRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.cardBorder },

@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/lib/theme";
-import { WebFooter } from "@/components/web/WebFooter";
+import { WEB_GUTTER, WebFooter } from "@/components/web/WebFooter";
 import { apiRequest } from "@/lib/query-client";
 import { getStoredProfile, isStoredProfileComplete } from "@/lib/profile-storage";
 
@@ -68,7 +68,7 @@ export default function EventsScreen() {
     },
   });
 
-  // On the website green is only for links that open a paper.
+  // On the website blue is only for links that open a paper.
   const openColor = Platform.OS === "web" ? colors.text : colors.accent;
   const typeColor = (type?: string) => {
     if (type === 'Deadline') return colors.danger;
@@ -164,6 +164,7 @@ export default function EventsScreen() {
             </TouchableOpacity>
           )}
           ListFooterComponent={Platform.OS === "web" ? <WebFooter inset /> : null}
+          ListFooterComponentStyle={Platform.OS === "web" ? { marginTop: "auto" } : undefined}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               {Platform.OS !== "web" && <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />}
@@ -343,9 +344,9 @@ function makeStyles(colors: any) {
   if (Platform.OS !== "web") return styles;
   // The website uses open rows and soft fields in place of cards.
   return { ...styles, ...StyleSheet.create({
-    header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24 },
-    headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: colors.text, marginTop: 20 },
-    listContent: { flexGrow: 1, paddingHorizontal: 20 },
+    header: { paddingHorizontal: WEB_GUTTER as any, paddingTop: 20, paddingBottom: 24 },
+    headerTitle: { fontFamily: "Michroma_400Regular", fontSize: 32, lineHeight: 44, letterSpacing: -0.6, color: colors.text, marginTop: 20 },
+    listContent: { flexGrow: 1, paddingHorizontal: WEB_GUTTER as any },
     card: { paddingVertical: 20, gap: 6, borderTopWidth: 1, borderTopColor: colors.cardBorder },
     emptyState: { paddingTop: 24, gap: 4 },
     emptyTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, color: colors.text },
@@ -357,7 +358,7 @@ function makeStyles(colors: any) {
     metaText: { fontFamily: "Inter_400Regular", fontSize: 15, color: colors.textMuted },
     regStatus: { fontFamily: "Inter_500Medium", fontSize: 15 },
     sheet: { width: "100%", maxWidth: 640, maxHeight: "90%", alignSelf: "center", backgroundColor: colors.card },
-    input: { height: 50, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
-    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 10, alignItems: "center", backgroundColor: colors.primary },
+    input: { height: 50, paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.cardLight, color: colors.text, fontFamily: "Inter_400Regular", fontSize: 16 },
+    btn: { alignSelf: "flex-start", minWidth: 160, padding: 13, borderRadius: 24, alignItems: "center", backgroundColor: colors.primary },
   }) } as unknown as typeof styles;
 }

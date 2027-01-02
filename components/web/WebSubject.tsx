@@ -13,6 +13,7 @@ import {
   unitNotesPath,
 } from "@shared/web-links";
 import { Breadcrumbs, PageHead, SectionHeading, ShareButtons, SiteLink, StateBox, WebPage, useWebStyles } from "./ui";
+import { DialMark } from "./Dial";
 import { examLabel, openPaper } from "./open-paper";
 import { useColleges } from "./WebMidSem";
 import { sortPapersNewest, useAnalytics, useBranch, useBranchSubjects, useSubjectDetail, visiblePapers, type SubjectDetail } from "./subject-data";
@@ -77,14 +78,19 @@ export function WebSubject({ subject, branch }: { subject: SubjectDetail; branch
           { label: subject.code },
         ]}
       />
-      <h1>{subject.name}</h1>
-      <p className="rr-sub">{subject.code}, {branch?.name || branchLabel}, semester {subject.semester}</p>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
-        <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
-          <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
-        </Pressable>
-        <ShareButtons title={`${subject.code} ${subject.name} – RGPV papers and syllabus`} />
-      </View>
+      <div className="rr-top">
+        <div>
+          <h1>{subject.name}</h1>
+          <p className="rr-sub">{subject.code}, {branch?.name || branchLabel}, semester {subject.semester}</p>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 24 }}>
+            <Pressable onPress={() => toggleBookmark(subject.id)} style={({ hovered }: any) => [s.btn, hovered && s.btnHover]}>
+              <Text style={s.btnText}>{bookmarked ? "Saved" : "Save"}</Text>
+            </Pressable>
+            <ShareButtons title={`${subject.code} ${subject.name} – RGPV papers and syllabus`} />
+          </View>
+        </div>
+        <DialMark branch={branchLabel} sem={subject.semester} />
+      </div>
 
       <div className="rr-subject">
         <div>

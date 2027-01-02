@@ -67,10 +67,9 @@ const useGoogleAuthRequest: typeof Google.useAuthRequest =
     ? (() => [null, null, async () => ({ type: "dismiss" })]) as unknown as typeof Google.useAuthRequest
     : Google.useAuthRequest;
 
-// Pages built for the website lay out their own full-width bands. Screens shared with the app
-// (events, alerts, profile...) are kept at a readable width by the frame.
+// Website pages fill the window and keep their own side margins. The paper viewer and admin are held at the site's width.
 function isFullWidthPage(pathname: string) {
-  return pathname === "/" || pathname === "/search" || /^\/(rgpv|subject|branch)\//.test(pathname);
+  return !/^\/(pdf-viewer|admin)/.test(pathname);
 }
 
 // The website gets a top bar (logo, Browse menus, profile).

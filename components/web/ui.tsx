@@ -162,10 +162,10 @@ export function useWebStyles() {
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    btn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.cardLight },
+    btn: { flexDirection: "row", alignItems: "center", gap: 7, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.cardLight },
     btnHover: { backgroundColor: colors.cardBorder },
     btnText: { fontFamily: "Inter_500Medium", fontSize: 15, color: colors.text },
-    primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 10, backgroundColor: colors.primary },
+    primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.primary },
     primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: colors.onPrimary },
     block: { borderBottomWidth: 1, borderBottomColor: colors.cardBorder, paddingVertical: 18, gap: 8 },
     body: { fontFamily: "Inter_400Regular", fontSize: 16, lineHeight: 25, color: colors.textSecondary },

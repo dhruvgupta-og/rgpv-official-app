@@ -8,6 +8,7 @@ import { getStoredProfile } from "@/lib/profile-storage";
 import type { Branch, Paper, Subject } from "@/lib/rgpv-data";
 import { branchPath, subjectPath } from "@shared/web-links";
 import { getLastRead, openPaper, reopenLastRead, type LastRead } from "./open-paper";
+import { Dial } from "./Dial";
 import { SubjectTable, paperLabel } from "./SubjectTable";
 import { PageHead, SiteLink, WebPage } from "./ui";
 
@@ -26,7 +27,7 @@ function paperTime(p: Paper) {
   return Date.UTC(Number(p.year) || 0, (MONTHS[p.month] || 1) - 1);
 }
 
-/** The website's home page: search, branch and semester buttons, then a table of subjects with their papers. The phone app keeps its own home. */
+/** The website's home page: the dial picks a branch and semester, next to search and the subjects with their papers. The phone app keeps its own home. */
 export function WebHome() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ sem?: string }>();
@@ -124,67 +125,53 @@ export function WebHome() {
         title="RGPV Resources – RGPV syllabus and previous year papers"
         description="Free RGPV B.Tech previous year question papers, unit-wise syllabus, important questions and short notes for every branch and semester 1 to 8."
       />
-      <h1>RGPV previous year papers</h1>
-      <p className="rr-sub">With syllabus, short notes and important questions for B.Tech subjects.</p>
-
-      <div className="rr-search" style={{ marginTop: 32 }}>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Subject name or code, like CS-402"
-          aria-label="Find a subject"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        {query ? <button onClick={() => setQuery("")} aria-label="Clear search">Clear</button> : null}
-      </div>
-
-      {q ? null : (
-        <>
-          <div className="rr-pick">
-            <span>Branch</span>
-            <div className="rr-seg rr-branches">
-              {branches.map((b) => (
-                <button key={b.id} title={b.name} aria-label={b.name} aria-pressed={b.id === branch?.id} onClick={() => pick(b.id, sem)}>{b.shortName}</button>
-              ))}
-            </div>
-            <span>Semester</span>
-            <div className="rr-seg">
-              {SEMESTERS.map((n) => (
-                <button key={n} aria-label={`Semester ${n}`} aria-pressed={n === sem} onClick={() => branch && pick(branch.id, n)}>{n}</button>
-              ))}
-            </div>
+      <div className="rr-hero">
+        <h1>RGPV previous year papers</h1>
+        {branch ? <Dial branches={branches} branchId={branch.id} sem={sem} onPick={pick} /> : <div className="rr-dial" />}
+        <div>
+          <div className="rr-search" style={{ marginTop: 20 }}>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Subject name or code, like CS-402"
+              aria-label="Find a subject"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {query ? <button onClick={() => setQuery("")} aria-label="Clear search">Clear</button> : null}
           </div>
-          {lastRead ? (
+          {!q && lastRead ? (
             <p className="rr-last">
               You last opened <SiteLink href="/" className="rr-pdf" onOpen={() => { reopenLastRead(lastRead); return false; }}>{lastRead.title.replace(" · ", ", ")}</SiteLink>
               <button className="rr-textbtn" onClick={() => setLastRead(null)}>Hide</button>
             </p>
           ) : null}
-        </>
-      )}
 
-      <div id="home-subjects" className="rr-head" style={{ marginTop: q ? 40 : 56 }}>
-        <h2>{q ? "Search results" : `${branch?.shortName || ""} semester ${sem}`}</h2>
-        {!q && branch ? <SiteLink href={branchPath(branch.id)}>All {branch.shortName} semesters</SiteLink> : null}
+          <div id="home-subjects" className="rr-head" style={{ marginTop: 32 }}>
+            <h2>{q ? "Search results" : `${branch?.shortName || ""} semester ${sem}`}</h2>
+            {!q && branch ? <SiteLink href={branchPath(branch.id)}>All {branch.shortName} semesters</SiteLink> : null}
+          </div>
+          {subjectsLoading || branchesLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
+          ) : shown.length === 0 ? (
+            <p className="rr-note">
+              {q ? "No subject matches that. Try the code printed on your paper, like CS-402." : "Subjects for this semester will be added soon."}
+            </p>
+          ) : (
+            <SubjectTable subjects={shown} papers={papers} branches={q ? branches : undefined} />
+          )}
+          {matches.length > shown.length ? (
+            <p className="rr-note">Showing {shown.length} of {matches.length}. Type more to narrow it down.</p>
+          ) : null}
+        </div>
       </div>
-      {subjectsLoading || branchesLoading ? (
-        <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
-      ) : shown.length === 0 ? (
-        <p className="rr-note">
-          {q ? "No subject matches that. Try the code printed on your paper, like CS-402." : "Subjects for this semester will be added soon."}
-        </p>
-      ) : (
-        <SubjectTable subjects={shown} papers={papers} branches={q ? branches : undefined} />
-      )}
-      {matches.length > shown.length ? (
-        <p className="rr-note">Showing {shown.length} of {matches.length}. Type more to narrow it down.</p>
-      ) : null}
 
       {!q && recent.length > 0 ? (
-        <div className="rr-two">
-          {paperList("Recently added", recent)}
-          {popular.length > 0 ? paperList("Most opened", popular) : null}
+        <div className="rr-band">
+          <div className="rr-two">
+            {paperList("Recently added", recent)}
+            {popular.length > 0 ? paperList("Most opened", popular) : null}
+          </div>
         </div>
       ) : null}
     </WebPage>

@@ -8,7 +8,7 @@ import { branchPath } from "@shared/web-links";
 import { SITE_CSS } from "./site-css";
 import { SiteLink } from "./ui";
 
-export const WEB_CONTENT_MAX_WIDTH = 1040;
+export const WEB_CONTENT_MAX_WIDTH = 1240;
 
 const LINKS = [
   { label: "Semesters", href: "/rgpv/semesters" },
@@ -45,7 +45,14 @@ export function WebHeader() {
     <header className="rr-bar">
       <style dangerouslySetInnerHTML={{ __html: SITE_CSS }} />
       <div>
-        <SiteLink href="/" className="rr-brand">RGPV Resources</SiteLink>
+        <SiteLink href="/" className="rr-brand">
+          <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
+            <circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="M15 15h13" stroke="currentColor" strokeWidth="3" />
+            <circle cx="15" cy="15" r="4" fill="currentColor" />
+          </svg>
+          RGPV Resources
+        </SiteLink>
         <button aria-expanded={open} onClick={() => setOpen(!open)} style={compact ? { height: 44 } : undefined}>
           {compact ? (open ? "Close" : "Menu") : "Branches"}
         </button>

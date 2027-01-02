@@ -2,7 +2,7 @@ import { Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/theme";
 import { useMemo } from "react";
-import { WebFooter } from "@/components/web/WebFooter";
+import { WEB_GUTTER, WebFooter } from "@/components/web/WebFooter";
 
 export default function CopyrightScreen() {
   const insets = useSafeAreaInsets();
@@ -13,7 +13,7 @@ export default function CopyrightScreen() {
     <ScrollView
       contentContainerStyle={[
         styles.container,
-        { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 },
+        { paddingTop: insets.top + 16, paddingBottom: Platform.OS === "web" ? 0 : insets.bottom + 24 },
       ]}
     >
       <Text style={styles.title}>Copyright Notice</Text>
@@ -73,8 +73,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   });
   if (Platform.OS !== "web") return styles;
   return { ...styles, ...StyleSheet.create({
-    container: { paddingHorizontal: 20, backgroundColor: colors.background },
-    title: { fontFamily: "Inter_600SemiBold", fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: colors.text, marginTop: 28, marginBottom: 20 },
+    container: { paddingHorizontal: WEB_GUTTER as any, backgroundColor: colors.background, flexGrow: 1 },
+    title: { fontFamily: "Michroma_400Regular", fontSize: 32, lineHeight: 44, letterSpacing: -0.6, color: colors.text, marginTop: 28, marginBottom: 20 },
     heading: { fontFamily: "Inter_600SemiBold", fontSize: 19, color: colors.text, marginTop: 32, marginBottom: 8 },
     paragraph: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 28, color: colors.textSecondary, maxWidth: 680 },
   }) } as unknown as typeof styles;
